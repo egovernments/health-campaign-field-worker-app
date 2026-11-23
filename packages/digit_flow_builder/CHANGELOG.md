@@ -1,3 +1,7 @@
+## Unreleased
+
+- `proximitySearch`: turning on nearby search keeps the other filters in its `data` (e.g. `localityBoundaryCode equals {{singleton.boundary.code}}`, `projectId`). Previously every item was turned into a radius filter, so nearby search ignored the selected boundary and showed beneficiaries from other health facilities
+
 ## 0.2.4
 
 - `menu_card`: the `styling.elevated` drop shadow is now visible. The single 16% shadow blurred over 8 px washed out on the grey page background; it is now a tight edge shadow plus a wider, lighter lift shadow, both using `text.primary` and spacer tokens

@@ -262,28 +262,70 @@ class _ProximitySearchStatefulState extends State<_ProximitySearchStateful> {
       // For disabled state, let configured false-path action run as-is.
       if (value) {
         final existingData = raw['properties']?['data'] ?? [];
-        updated['properties']['data'] = existingData.map((item) {
-          return {
-            "key": json['fieldName'],
-            if (radius != null) "value": radius,
-            // Carry through an explicit `root` so the filter lands on the
-            // intended table. Without one the executor falls back to the
-            // search name, which only happens to be right when that name
-            // matches a table.
-            if (item is Map && item['root'] != null) "root": item['root'],
-            "lat": _lat,
-            "long": _long,
-            "accuracy": _accuracy,
-            // A config can ask for `withinOrUnlocated` to keep records that
-            // have no location; anything else is a plain radius filter.
-            "operation": item is Map && item['operation'] == 'withinOrUnlocated'
-                ? 'withinOrUnlocated'
-                : 'within'
-          };
-        }).toList();
+        updated['properties']['data'] = buildProximitySearchData(
+          existingData is List ? existingData : const [],
+          fieldName: json['fieldName'],
+          radius: radius,
+          lat: _lat,
+          long: _long,
+          accuracy: _accuracy,
+        );
       }
 
       widget.onAction(ActionConfig.fromJson(updated));
     }
   }
+}
+
+/// Whether a configured search filter is the radius item that the proximity
+/// toggle fills with the device location: an explicit `within` /
+/// `withinOrUnlocated` operation, or a legacy item with an empty key or no
+/// operation.
+bool _isProximityItem(dynamic item) {
+  if (item is! Map) return true;
+  final operation = item['operation'];
+  if (operation == 'within' || operation == 'withinOrUnlocated') return true;
+  final key = item['key'];
+  return operation == null || key == null || (key is String && key.isEmpty);
+}
+
+/// Builds the SEARCH_EVENT `data` for an enabled proximity toggle.
+///
+/// Radius items become a filter keyed by [fieldName] at the device location.
+/// Every other item (e.g. `localityBoundaryCode equals
+/// {{singleton.boundary.code}}`) is passed through unchanged, so a nearby
+/// search stays inside the configured boundary or project. Earlier every
+/// item was turned into a radius filter, which silently dropped those
+/// scoping filters.
+@visibleForTesting
+List<Map<String, dynamic>> buildProximitySearchData(
+  List<dynamic> items, {
+  required dynamic fieldName,
+  dynamic radius,
+  dynamic lat,
+  dynamic long,
+  double? accuracy,
+}) {
+  return items.map<Map<String, dynamic>>((item) {
+    if (!_isProximityItem(item)) {
+      return Map<String, dynamic>.from(item as Map);
+    }
+    return {
+      "key": fieldName,
+      if (radius != null) "value": radius,
+      // Carry through an explicit `root` so the filter lands on the
+      // intended table. Without one the executor falls back to the
+      // search name, which only happens to be right when that name
+      // matches a table.
+      if (item is Map && item['root'] != null) "root": item['root'],
+      "lat": lat,
+      "long": long,
+      "accuracy": accuracy,
+      // A config can ask for `withinOrUnlocated` to keep records that
+      // have no location; anything else is a plain radius filter.
+      "operation": item is Map && item['operation'] == 'withinOrUnlocated'
+          ? 'withinOrUnlocated'
+          : 'within'
+    };
+  }).toList();
 }
