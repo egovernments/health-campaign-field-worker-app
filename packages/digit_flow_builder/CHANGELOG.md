@@ -1,5 +1,6 @@
 ## Unreleased
 
+- `delivery`, `indirectBulkDelivery` and `redose` transformers: task latitude/longitude/accuracy use the household location when the flow passes `householdLatLng` (Polio household strategy) and otherwise the location captured on the form. Since #4653 they read only `householdLatLng`, which SMC and bednet flows never pass, so their delivery tasks were saved without coordinates
 - `proximitySearch`: turning on nearby search keeps the other filters in its `data` (e.g. `localityBoundaryCode equals {{singleton.boundary.code}}`, `projectId`). Previously every item was turned into a radius filter, so nearby search ignored the selected boundary and showed beneficiaries from other health facilities
 
 ## 0.2.4

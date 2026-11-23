@@ -447,13 +447,12 @@ final jsonConfig = {
             "id": "address.id",
             "relatedClientReferenceId": "__ref:TaskModel.clientReferenceId",
             "doorNo": "address.doorNo",
-            // Household location, not a per-member capture.
-            // "latitude": "DeliveryDetails.latLng[0]",
-            // "longitude": "DeliveryDetails.latLng[1]",
-            // "locationAccuracy": "DeliveryDetails.latLng[2]",
-            "latitude": "__context:householdLatLng[0]",
-            "longitude": "__context:householdLatLng[1]",
-            "locationAccuracy": "__context:householdLatLng[2]",
+            // Household location when the flow passes householdLatLng (Polio
+            // household strategy); otherwise the location captured on this
+            // form, so SMC and bednet tasks are not saved without coordinates.
+            "latitude": "__firstOf:__context:householdLatLng[0]|DeliveryDetails.latLng[0]",
+            "longitude": "__firstOf:__context:householdLatLng[1]|DeliveryDetails.latLng[1]",
+            "locationAccuracy": "__firstOf:__context:householdLatLng[2]|DeliveryDetails.latLng[2]",
             "addressLine1": "address.addressLine1",
             "addressLine2": "address.addressLine2",
             "landmark": "address.landmark",
@@ -545,13 +544,12 @@ final jsonConfig = {
             "id": "address.id",
             "relatedClientReferenceId": "__ref:TaskModel.clientReferenceId",
             "doorNo": "address.doorNo",
-            // Household location, not a per-member capture.
-            // "latitude": "DeliveryDetails.latLng[0]",
-            // "longitude": "DeliveryDetails.latLng[1]",
-            // "locationAccuracy": "DeliveryDetails.latLng[2]",
-            "latitude": "__context:householdLatLng[0]",
-            "longitude": "__context:householdLatLng[1]",
-            "locationAccuracy": "__context:householdLatLng[2]",
+            // Household location when the flow passes householdLatLng (Polio
+            // household strategy); otherwise the location captured on this
+            // form, so SMC and bednet tasks are not saved without coordinates.
+            "latitude": "__firstOf:__context:householdLatLng[0]|DeliveryDetails.latLng[0]",
+            "longitude": "__firstOf:__context:householdLatLng[1]|DeliveryDetails.latLng[1]",
+            "locationAccuracy": "__firstOf:__context:householdLatLng[2]|DeliveryDetails.latLng[2]",
             "addressLine1": "address.addressLine1",
             "addressLine2": "address.addressLine2",
             "landmark": "address.landmark",
@@ -860,13 +858,12 @@ final jsonConfig = {
             "id": "address.id",
             "relatedClientReferenceId": "__ref:TaskModel.clientReferenceId",
             "doorNo": "address.doorNo",
-            // Household location, not a per-member capture.
-            // "latitude": "address.latLng[0]",
-            // "longitude": "address.latLng[1]",
-            // "locationAccuracy": "address.latLng[1]",
-            "latitude": "__context:householdLatLng[0]",
-            "longitude": "__context:householdLatLng[1]",
-            "locationAccuracy": "__context:householdLatLng[2]",
+            // Household location when the flow passes householdLatLng (Polio
+            // household strategy); otherwise the location captured on this
+            // form, so SMC and bednet tasks are not saved without coordinates.
+            "latitude": "__firstOf:__context:householdLatLng[0]|address.latLng[0]",
+            "longitude": "__firstOf:__context:householdLatLng[1]|address.latLng[1]",
+            "locationAccuracy": "__firstOf:__context:householdLatLng[2]|address.latLng[2]",
             "addressLine1": "address.addressLine1",
             "addressLine2": "address.addressLine2",
             "landmark": "address.landmark",

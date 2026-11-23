@@ -1,3 +1,7 @@
+## Unreleased
+
+- Added the `__firstOf:pathA|pathB|...` directive: returns the first path whose value is not missing (null or blank string). Each path may itself be a directive (e.g. `__firstOf:__context:householdLatLng[0]|DeliveryDetails.latLng[0]`)
+
 ## 0.0.5
 
 - Added the `__default:literal:path` directive: resolves `path` and falls back to `literal` when the value is missing or a blank string (e.g. `__default:2:householdDetails.memberCount`). `path` may itself be a directive

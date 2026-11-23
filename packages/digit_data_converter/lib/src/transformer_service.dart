@@ -1095,6 +1095,34 @@ class FormEntityMapper {
       return value;
     }
 
+    // Format: __firstOf:pathA|pathB|...
+    // Example: __firstOf:__context:householdLatLng[0]|DeliveryDetails.latLng[0]
+    //
+    // Resolves each path in order and returns the first value that is not
+    // missing (null or blank string). Each path may itself be a directive.
+    // Lets one shared config serve flows that supply different sources,
+    // e.g. household location when a flow passes it, else the form's own
+    // location capture.
+    if (instruction.startsWith('__firstOf:')) {
+      final paths = instruction
+          .replaceFirst('__firstOf:', '')
+          .split('|')
+          .map((p) => p.trim())
+          .where((p) => p.isNotEmpty);
+
+      for (final path in paths) {
+        final value = getValueFromMapping(path, data, currentModel, context,
+            updateMapping: updateMapping,
+            listItemIndex: listItemIndex,
+            listSourcePath: listSourcePath);
+        if (value == null || (value is String && value.trim().isEmpty)) {
+          continue;
+        }
+        return value;
+      }
+      return null;
+    }
+
     if (instruction.startsWith('__context:')) {
       final path = instruction.replaceFirst('__context:', '');
       return _getValueFromPath(context, path);
