@@ -9,6 +9,7 @@ import 'package:digit_scanner/router/digit_scanner_router.gm.dart';
 import 'app_screens.dart';
 import 'embed/embed.dart';
 import 'home_page.dart';
+import 'language_page.dart';
 
 /// Router for the preview: the home page plus the same package route modules
 /// the field worker app mounts (apps/health_campaign_field_worker_app/lib/
@@ -35,6 +36,10 @@ class PreviewRouter extends RootStackRouter {
     EmbedRoute.name: (routeData) => AutoRoutePage<dynamic>(
           routeData: routeData,
           child: const EmbedPage(),
+        ),
+    AppLanguageRoute.name: (routeData) => AutoRoutePage<dynamic>(
+          routeData: routeData,
+          child: const AppLanguagePage(),
         ),
     AppLoginRoute.name: (routeData) => AutoRoutePage<dynamic>(
           routeData: routeData,
@@ -69,6 +74,8 @@ class PreviewRouter extends RootStackRouter {
   @override
   late final List<AutoRoute> routes = [
     AutoRoute(page: PreviewEntryRoute.page, path: '/', initial: true),
+    // As the app: choose a language (MDMS StateInfo), then log in.
+    AutoRoute(page: AppLanguageRoute.page, path: '/language'),
     AutoRoute(page: AppLoginRoute.page, path: '/login'),
     // Inside the campaign console (?embed=1): waits for its session.
     AutoRoute(page: EmbedRoute.page, path: '/embed'),
@@ -97,6 +104,12 @@ class PreviewHomeRoute extends PageRouteInfo<void> {
 class PreviewEntryRoute extends PageRouteInfo<void> {
   const PreviewEntryRoute() : super(PreviewEntryRoute.name);
   static const String name = 'PreviewEntryRoute';
+  static const PageInfo<void> page = PageInfo<void>(name);
+}
+
+class AppLanguageRoute extends PageRouteInfo<void> {
+  const AppLanguageRoute() : super(AppLanguageRoute.name);
+  static const String name = 'AppLanguageRoute';
   static const PageInfo<void> page = PageInfo<void>(name);
 }
 

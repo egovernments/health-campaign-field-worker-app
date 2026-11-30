@@ -73,7 +73,7 @@ class _AppHeader extends StatelessWidget {
             prefixIcon: Icons.logout_outlined,
             onPressed: () {
               context.read<DigitAccount>().signOut();
-              context.router.replaceAll([const AppLoginRoute()]);
+              context.router.replaceAll([const AppLanguageRoute()]);
             },
             type: DigitButtonType.tertiary,
             size: DigitButtonSize.medium,
@@ -84,7 +84,7 @@ class _AppHeader extends StatelessWidget {
   }
 }
 
-/// Start page: the app-like login, or the developer page for `?config=`
+/// Start page: the app-like language selection then login, or the developer page for `?config=`
 /// links.
 class PreviewEntryPage extends StatefulWidget {
   const PreviewEntryPage({super.key});
@@ -107,7 +107,7 @@ class _PreviewEntryPageState extends State<PreviewEntryPage> {
       } else if (account.signedIn && account.project != null) {
         context.router.replace(const AppHomeRoute());
       } else {
-        context.router.replace(const AppLoginRoute());
+        context.router.replace(const AppLanguageRoute());
       }
     });
   }

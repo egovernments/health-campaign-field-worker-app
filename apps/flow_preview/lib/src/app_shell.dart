@@ -86,7 +86,7 @@ class AppShell extends StatelessWidget {
                 EmbedController.instance.reset();
                 router.replaceAll([const EmbedRoute()]);
               } else {
-                router.replaceAll([const AppLoginRoute()]);
+                router.replaceAll([const AppLanguageRoute()]);
               }
             },
           ),
