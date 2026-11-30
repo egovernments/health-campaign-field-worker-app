@@ -46,7 +46,9 @@ class PhoneFrame extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   viewPadding: EdgeInsets.zero,
                 ),
-                child: child,
+                // A frame shorter than the phone (small laptop screens) is
+                // still a phone: keep the phone layout.
+                child: _PhoneShaped(child: child),
               ),
             ),
           ),
