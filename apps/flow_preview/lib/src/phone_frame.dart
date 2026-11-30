@@ -18,9 +18,10 @@ class PhoneFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
       if (!enabled || constraints.maxWidth < phoneSize.width + 48) {
-        return child;
+        return _PhoneShaped(child: child);
       }
-      final height = (constraints.maxHeight - 32).clamp(480.0, phoneSize.height);
+      final height =
+          (constraints.maxHeight - 32).clamp(480.0, phoneSize.height);
       final size = Size(phoneSize.width, height);
       final media = MediaQuery.of(context);
       return ColoredBox(
@@ -52,5 +53,38 @@ class PhoneFrame extends StatelessWidget {
         ),
       );
     });
+  }
+}
+
+/// On a real phone's browser the page is shorter than the app's screen
+/// (Safari and Chrome toolbars, the preview banner), so the visible area is
+/// wider than 9:16. digit_ui_components picks its layout by aspect ratio
+/// (AppView.isMobileView), and would switch to the tablet layout: labels
+/// beside the fields and larger text. The installed app never sees that, as
+/// it has the whole screen.
+///
+/// On phone-width screens, report a 9:16 height so the phone layout is used.
+/// Only the height reported to widgets changes, by the height of the browser
+/// toolbars at most; the page itself still fits the visible area.
+class _PhoneShaped extends StatelessWidget {
+  /// Narrower than this is a phone (Material's compact width).
+  static const double maxPhoneWidth = 600;
+
+  final Widget child;
+
+  const _PhoneShaped({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final size = media.size;
+    final phoneHeight = (size.width * 16 / 9).ceilToDouble();
+    if (size.width >= maxPhoneWidth || size.height >= phoneHeight) {
+      return child;
+    }
+    return MediaQuery(
+      data: media.copyWith(size: Size(size.width, phoneHeight)),
+      child: child,
+    );
   }
 }
