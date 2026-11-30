@@ -61,8 +61,11 @@ Future<void> seedUniqueIdPool(
   final existing = await repo.search(UniqueIdPoolSearchModel(userUuid: userUuid));
   if (existing.isNotEmpty) return;
   final now = DateTime.now().millisecondsSinceEpoch;
-  for (var i = 1; i <= previewIdPoolSize; i++) {
-    await repo.create(
+  // bulkCreate, not create: the repository's create always writes an op log
+  // entry (it calls super.create without createOpLog), which needs Isar and
+  // fails in the browser, leaving the pool empty and hiding "Add member".
+  await repo.bulkCreate([
+    for (var i = 1; i <= previewIdPoolSize; i++)
       UniqueIdPoolModel(
         id: '$prefix-${i.toString().padLeft(6, '0')}',
         status: IdStatus.unAssigned.toValue(),
@@ -74,9 +77,7 @@ Future<void> seedUniqueIdPool(
         clientAuditDetails:
             ClientAuditDetails(createdBy: userUuid, createdTime: now + i),
       ),
-      createOpLog: false,
-    );
-  }
+  ]);
 }
 
 /// The repository the app provides for the ID pool; also provided to the
