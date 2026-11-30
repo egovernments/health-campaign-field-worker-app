@@ -99,59 +99,11 @@ class _FlowPreviewAppState extends State<FlowPreviewApp> {
               supportedLocales: const [previewLocale],
               localizationsDelegates: previewLocalizationDelegates(messages),
               routerConfig: _router.config(),
-              builder: (context, child) => PhoneFrame(
-                  child: _PreviewBanner(
-                      child: AppShell(router: _router, child: child!))),
+              builder: (context, child) =>
+                  PhoneFrame(child: AppShell(router: _router, child: child!)),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Always-visible label so a screenshot of the preview is never mistaken for
-/// the field worker app.
-class _PreviewBanner extends StatelessWidget {
-  final Widget child;
-
-  const _PreviewBanner({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Banner(
-      message: 'PREVIEW',
-      location: BannerLocation.topEnd,
-      color: Colors.deepOrange,
-      child: Column(
-        children: [
-          Material(
-            color: Colors.deepOrange.shade50,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                child: Row(
-                  children: [
-                    Icon(Icons.visibility_outlined,
-                        size: 16, color: Colors.deepOrange.shade900),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Preview, not the field worker app. Sample data only; '
-                        'GPS, scanning and sync are simulated.',
-                        style: TextStyle(
-                            fontSize: 12, color: Colors.deepOrange.shade900),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Expanded(child: child),
-        ],
       ),
     );
   }
