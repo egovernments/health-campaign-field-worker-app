@@ -24,6 +24,7 @@ class AppShell extends StatelessWidget {
   static const _noAppBar = {
     EmbedRoute.name,
     PreviewEntryRoute.name,
+    AppLanguageRoute.name,
     AppLoginRoute.name,
     PreviewHomeRoute.name,
   };

@@ -164,11 +164,13 @@ class _AppLoginPageState extends State<AppLoginPage> {
       final match = campaign == null
           ? null
           : projects.where((p) => p.referenceID == campaign).firstOrNull;
+      // As the app: once signed in, the pre-login screens (language, login)
+      // are gone, so back never returns to them.
       if (match != null) {
         await account.selectProject(match);
-        if (mounted) context.router.replace(const AppBoundaryRoute());
+        if (mounted) context.router.replaceAll([const AppBoundaryRoute()]);
       } else {
-        context.router.replace(const AppProjectsRoute());
+        context.router.replaceAll([const AppProjectsRoute()]);
       }
     } catch (e) {
       if (mounted) {
