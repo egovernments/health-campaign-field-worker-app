@@ -359,7 +359,6 @@ class _ProjectMenuCard extends StatelessWidget {
 /// app doesn't map get a generic tile with HOME_<NAME>_LABEL.
 const Map<String, (IconData, String)> _moduleTiles = {
   'REGISTRATION': (Icons.all_inbox, 'HOME_BENEFICIARY_LABEL'),
-  'HOUSEHOLDSTRATEGY': (Icons.vaccines, 'HOME_POLIO_REGISTRATION_LABEL'),
   'MISSEDCHILDREN': (Icons.child_care, 'HOME_POLIO_MISSED_CHILDREN_LABEL'),
   'CLOSEHOUSEHOLD': (Icons.home, 'HOME_CLOSE_HOUSEHOLD_LABEL'),
   'CLOSEDHOUSEHOLD': (Icons.home, 'HOME_CLOSE_HOUSEHOLD_LABEL'),
@@ -378,8 +377,9 @@ const Map<String, (IconData, String)> _moduleTiles = {
   'ATTENDANCE': (Icons.fingerprint_outlined, 'HOME_MANAGE_ATTENDANCE_LABEL'),
 };
 
-/// Configs that are app pages, not home-screen modules.
-const _notHomeModules = {'PERMISSIONHANDLER'};
+/// Configs that are not home-screen tiles: app pages, and HOUSEHOLDSTRATEGY
+/// ("Enumeration & Vaccination"), which the preview does not show.
+const _notHomeModules = {'PERMISSIONHANDLER', 'HOUSEHOLDSTRATEGY'};
 
 /// Same layout as the app's HomePage: header, a grid of module tiles and
 /// "Powered by DIGIT".

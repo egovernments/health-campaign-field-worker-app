@@ -3,6 +3,8 @@ import 'dart:collection';
 import 'package:digit_data_model/data_model.dart';
 import 'package:flutter/cupertino.dart';
 
+import '../utils/utils.dart';
+
 class ReverseFormMapper {
   final Map<String, dynamic> formConfig;
   final List<EntityModel> modelInstances;
@@ -21,7 +23,7 @@ class ReverseFormMapper {
 
       EntityModel? instance;
       for (final model in modelInstances) {
-        if (model.runtimeType.toString() == modelName) {
+        if (entityTypeName(model) == modelName) {
           instance = model;
           break;
         }

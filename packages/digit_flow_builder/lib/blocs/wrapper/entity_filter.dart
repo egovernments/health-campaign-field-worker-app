@@ -2,6 +2,7 @@ import 'package:digit_data_model/data_model.dart';
 
 import '../flow_crud_bloc.dart';
 import 'entity_field_accessor.dart';
+import '../../utils/utils.dart';
 import 'value_resolver.dart';
 
 /// Handles entity filtering and relation matching logic.
@@ -99,7 +100,7 @@ class EntityFilter {
     // Create a local context that includes both the current entity and wrapper data
     final localContext = <String, dynamic>{
       ...wrapperData,
-      if (root is EntityModel) root.runtimeType.toString(): root,
+      if (root is EntityModel) getEntityTypeName(root): root,
     };
 
     final equalsValue = equalsFrom != null

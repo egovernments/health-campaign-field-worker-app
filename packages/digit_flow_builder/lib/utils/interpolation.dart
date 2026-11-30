@@ -412,12 +412,7 @@ String interpolateWithCrudStates({
 }
 
 String getEntityKey(dynamic entity) {
-  if (entity is EntityModel) {
-    return entity.runtimeType
-        .toString()
-        .replaceAll(RegExp(r'^_+\$?'), '')
-        .replaceAll(RegExp(r'Impl$'), '');
-  }
+  if (entity is EntityModel) return getEntityTypeName(entity);
   if (entity is Map<String, dynamic> && entity.containsKey('type')) {
     return entity['type'].toString();
   }
