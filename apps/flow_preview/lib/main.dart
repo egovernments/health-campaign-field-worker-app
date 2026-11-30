@@ -17,6 +17,7 @@ import 'src/phone_frame.dart';
 import 'src/preview_location.dart';
 import 'src/repositories.dart';
 import 'src/router.dart';
+import 'src/messages_loader.dart';
 import 'src/session.dart';
 
 Future<void> main() async {
@@ -34,6 +35,9 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('Preview: could not seed the beneficiary ID pool: $e');
   }
+  // On a DIGIT domain, the environment's tenant and locale, for browsers
+  // with no campaign console session.
+  await MessageServerSettings.loadConsoleConfig();
   runApp(FlowPreviewApp(sql: sql));
 }
 
@@ -95,10 +99,9 @@ class _FlowPreviewAppState extends State<FlowPreviewApp> {
               supportedLocales: const [previewLocale],
               localizationsDelegates: previewLocalizationDelegates(messages),
               routerConfig: _router.config(),
-              builder: (context, child) =>
-                  PhoneFrame(
-                      child: _PreviewBanner(
-                          child: AppShell(router: _router, child: child!))),
+              builder: (context, child) => PhoneFrame(
+                  child: _PreviewBanner(
+                      child: AppShell(router: _router, child: child!))),
             ),
           ),
         ),
@@ -127,7 +130,8 @@ class _PreviewBanner extends StatelessWidget {
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 child: Row(
                   children: [
                     Icon(Icons.visibility_outlined,

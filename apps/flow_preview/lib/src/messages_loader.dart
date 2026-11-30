@@ -218,7 +218,8 @@ class MessageServerSettings {
   final String locale;
   final String hierarchy;
 
-  const MessageServerSettings(this.host, this.tenant, this.locale, this.hierarchy);
+  const MessageServerSettings(
+      this.host, this.tenant, this.locale, this.hierarchy);
 
   /// Set in embed mode from the host page's session, so every request goes
   /// to the console's server, tenant and locale instead of saved settings.
@@ -228,9 +229,23 @@ class MessageServerSettings {
   ///
   /// Served from a DIGIT domain (next to the campaign console): that domain's
   /// own APIs, and the tenant and locale the console left in this origin's
-  /// localStorage (`Employee.tenant-id`, `Employee.locale`). Other servers'
+  /// localStorage (`Employee.tenant-id`, `Employee.locale`), else the
+  /// console's globalConfigs ([consoleConfig]). Other servers'
   /// APIs are not reachable from here (CORS). Served by tool/serve.py: the
   /// build-time defaults, through its proxy.
+  /// The environment's state tenant and default locale from the campaign
+  /// console's globalConfigs on this domain, for browsers where nobody has
+  /// signed in to the console (e.g. the preview opened on a phone). Set once
+  /// at start by [loadConsoleConfig].
+  static Map<String, String> consoleConfig = const {};
+
+  static Future<void> loadConsoleConfig() async {
+    final served = Uri.base.isScheme('http') || Uri.base.isScheme('https');
+    if (useDevProxy || !served) return;
+    consoleConfig = await readConsoleConfig()
+        .timeout(const Duration(seconds: 5), onTimeout: () => const {});
+  }
+
   static MessageServerSettings get pageDefaults {
     final served = Uri.base.isScheme('http') || Uri.base.isScheme('https');
     if (useDevProxy || !served) {
@@ -241,9 +256,11 @@ class MessageServerSettings {
       '${Uri.base.origin}/',
       readBrowserStorage('Employee.tenant-id') ??
           readBrowserStorage('tenant-id') ??
+          consoleConfig['tenant'] ??
           _defaultTenant,
       readBrowserStorage('Employee.locale') ??
           readBrowserStorage('locale') ??
+          consoleConfig['locale'] ??
           _defaultLocale,
       _defaultHierarchy,
     );
@@ -344,6 +361,7 @@ class _MessagesDialogState extends State<_MessagesDialog> {
       await prefs.setString('preview.hierarchy', _hierarchy.text.trim());
     } catch (_) {}
   }
+
   final _pasted = TextEditingController();
   String? _error;
   bool _busy = false;
@@ -368,7 +386,7 @@ class _MessagesDialogState extends State<_MessagesDialog> {
       if (messages.isEmpty) {
         setState(() => _error =
             'The server returned no messages for these modules. Check the '
-            'tenant, locale and module names.');
+                'tenant, locale and module names.');
         return;
       }
       Navigator.pop(context, messages);
@@ -398,7 +416,8 @@ class _MessagesDialogState extends State<_MessagesDialog> {
           height: 380,
           child: Column(
             children: [
-              const TabBar(tabs: [Tab(text: 'From server'), Tab(text: 'Paste')]),
+              const TabBar(
+                  tabs: [Tab(text: 'From server'), Tab(text: 'Paste')]),
               const SizedBox(height: 12),
               Expanded(
                 child: TabBarView(
@@ -444,7 +463,8 @@ class _MessagesDialogState extends State<_MessagesDialog> {
                           alignment: Alignment.centerLeft,
                           child: FilledButton(
                             onPressed: _busy ? null : _fromServer,
-                            child: Text(_busy ? 'Loading…' : 'Load from server'),
+                            child:
+                                Text(_busy ? 'Loading…' : 'Load from server'),
                           ),
                         ),
                       ],
@@ -482,8 +502,8 @@ class _MessagesDialogState extends State<_MessagesDialog> {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(_error!,
-                      style:
-                          TextStyle(color: Theme.of(context).colorScheme.error)),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error)),
                 ),
             ],
           ),
@@ -497,7 +517,6 @@ class _MessagesDialogState extends State<_MessagesDialog> {
     );
   }
 }
-
 
 /// `?config=mdms:<NAME>@<project referenceID>`: the live FormConfig record,
 /// read the way the app reads it (HCM-ADMIN-CONSOLE.FormConfig filtered by
@@ -514,11 +533,11 @@ Future<String> fetchConfigFromMdms(String spec) async {
   final s = await MessageServerSettings.load();
   final match = rows.where((r) => r['name'] == name);
   if (match.isEmpty) {
-    throw Exception('No $name config for project $project on ${s.host} (tenant ${s.tenant}).');
+    throw Exception(
+        'No $name config for project $project on ${s.host} (tenant ${s.tenant}).');
   }
   return jsonEncode(match.first);
 }
-
 
 /// One MDMS v2 search through the local proxy (or directly when not served
 /// by tool/serve.py). Returns the `data` of active rows, as the app does.
@@ -532,7 +551,8 @@ Future<List<Map<String, dynamic>>> mdmsSearch(
   // A signed-in tenant takes precedence over the saved setting.
   final s = tenantId == null
       ? saved
-      : MessageServerSettings(saved.host, tenantId, saved.locale, saved.hierarchy);
+      : MessageServerSettings(
+          saved.host, tenantId, saved.locale, saved.hierarchy);
   final base = s.host.endsWith('/') ? s.host : '${s.host}/';
   const path = 'egov-mdms-service/v2/_search';
   final local = useDevProxy;
@@ -591,7 +611,8 @@ Future<({List<String> filled, List<String> failed})> enrichWithMdmsOptions(
       final rows = byCode[node['schemaCode']];
       if (rows != null && rows.isNotEmpty) {
         node['enums'] = [
-          for (final e in rows) {'code': e['code'], 'name': e['name'] ?? e['code']}
+          for (final e in rows)
+            {'code': e['code'], 'name': e['name'] ?? e['code']}
         ];
       }
       node.values.forEach(apply);
@@ -602,11 +623,13 @@ Future<({List<String> filled, List<String> failed})> enrichWithMdmsOptions(
 
   apply(flows);
   return (
-    filled: [for (final e in byCode.entries) if (e.value.isNotEmpty) e.key],
+    filled: [
+      for (final e in byCode.entries)
+        if (e.value.isNotEmpty) e.key
+    ],
     failed: failed,
   );
 }
-
 
 /// Every FormConfig record created for [projectReferenceId], read the way the
 /// app reads them during project sync (HCM-ADMIN-CONSOLE.FormConfig filtered
