@@ -38,9 +38,11 @@ import 'package:survey_form/survey_form.dart';
 import 'package:sync_service/blocs/sync/sync.dart';
 import 'package:sync_service/data/sync_service.dart';
 import 'package:sync_service/utils/utils.dart' as sync_utils;
+import 'package:transit_post/data/repositories/local/user_action.dart';
 import 'package:transit_post/router/transit_post_router.gm.dart';
 import 'package:transit_post/utils/utils.dart';
 
+import '../blocs/localization/app_localization.dart';
 import '../blocs/app_initialization/app_initialization.dart';
 import '../blocs/auth/auth.dart';
 import '../blocs/localization/localization.dart';
@@ -82,23 +84,18 @@ import '../widgets/attendance/custom_row_widget.dart';
 import '../widgets/attendance/face_auth_event_dots_widget.dart';
 import '../widgets/attendance/group_list_view_widget.dart';
 import '../widgets/attendance/signature_compare_dialog_widget.dart';
-import '../widgets/h_f_referral/evaluation_facility.dart';
-import '../widgets/h_f_referral/project_cycles.dart';
 import 'package:digit_face_verification/digit_face_verification.dart';
 import '../widgets/face_auth/face_auth_session_card.dart';
 import '../widgets/header/back_navigation_help_header.dart';
 import '../widgets/home/home_item_card.dart';
-import '../widgets/inventory/custom_facility_widgets.dart';
-import '../widgets/inventory/custom_product_selection_card.dart';
 import '../widgets/download_progress/download_spinner_content.dart';
 import '../widgets/localized.dart';
 import '../widgets/progress_bar/beneficiary_progress.dart';
 import '../widgets/progress_bar/hf_referral_progress.dart';
-import '../widgets/resource_card/custom_resource_card.dart';
 import '../widgets/showcase/config/showcase_constants.dart';
 import '../widgets/showcase/showcase_button.dart';
 import '../widgets/stock_balance/stock_balance_card.dart';
-import '../widgets/stock_reconciliation/stock_reconciliation_card.dart';
+import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 import '../widgets/task_functions.dart';
 
 @RoutePage()
@@ -278,149 +275,13 @@ class _HomePageState extends LocalizedState<HomePage> {
       EligibilityNavigationExecutor(),
     );
 
-    CustomComponentRegistry().registerBuilder(
-      'resourceCard',
-      (context, stateAccessor) {
-        final beneficiaryDetails =
-            stateAccessor.getPageData('beneficiaryDetails');
-
-        if (beneficiaryDetails != null) {
-          // DELIVERY flow
-          return ResourceCard(
-            stateData: beneficiaryDetails,
-            pageSchema: stateAccessor.currentPageName ?? 'DELIVERY',
-          );
-        }
-
-        // REDOSE flow — eligibleProductVariants are pre-computed by
-        // EligibilityNavigationExecutor and passed as nav params
-        final currentPage = stateAccessor.currentPageName ?? 'REDOSE';
-        final navParams =
-            FlowCrudStateRegistry().getNavigationParams(currentPage);
-
-        // Read eligible product variants from nav params
-        // (set by CHECK_ELIGIBILITY_AND_NAVIGATE executor)
-        final eligibleProductVariants = navParams?['eligibleProductVariants'];
-
-        List<Map<String, dynamic>> matchingCriteria;
-        if (eligibleProductVariants is List) {
-          matchingCriteria = eligibleProductVariants
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        } else {
-          matchingCriteria = [];
-        }
-
-        final computedState = FlowCrudState(
-          stateWrapper: [
-            {'eligibleProductVariants': matchingCriteria}
-          ],
-        );
-
-        return ResourceCard(
-          stateData: computedState,
-          pageSchema: currentPage,
-        );
-      },
-    );
-
-    CustomComponentRegistry().registerBuilder(
-      'evaluationFacility',
-      (context, stateAccessor) {
-        // Build your component with access to all this data
-        return const EvaluationKeyDropDown(
-            schemaName: "REFERRAL_CREATE",
-            formControlName: "evaluationFacility");
-      },
-    );
-
-    CustomComponentRegistry().registerBuilder(
-      'healthFacility',
-      (context, stateAccessor) {
-        // Build your component with access to all this data
-        return const EvaluationKeyDropDown(
-            schemaName: "REFER_BENEFICIARY", formControlName: "healthFacility");
-      },
-    );
-
-    CustomComponentRegistry().registerBuilder(
-      'referralCycle',
-      (context, stateAccessor) {
-        // Build your component with access to all this data
-        return const CycleDropDown();
-      },
-    );
-    CustomComponentRegistry().registerBuilder(
-      'facilityToWhich',
-      (context, stateAccessor) {
-        final stockData = stateAccessor.getPageData('manageStock');
-
-        // Use stateAccessor.currentPageName which is set by the screen builder
-        // to the active form's schemaKey (e.g., 'RECORDSTOCK' or 'RECORDLESSEXCESS')
-        final schemaName = stateAccessor.currentPageName;
-
-        return FacilityCard(
-          stateData: stockData,
-          schemaName: schemaName,
-          formKey: 'facilityToWhich',
-          dependantFormKey: 'teamCode',
-        );
-      },
-    );
-    CustomComponentRegistry().registerBuilder(
-      'facilityFromWhich',
-      (context, stateAccessor) {
-        final stockData = stateAccessor.getPageData('manageStock');
-
-        // Use stateAccessor.currentPageName for the active form's schemaKey
-        final schemaName = stateAccessor.currentPageName;
-
-        return FacilityCard(
-          stateData: stockData,
-          schemaName: schemaName,
-          formKey: 'facilityFromWhich',
-          dependantFormKey: 'deliveryTeam',
-        );
-      },
-    );
-    CustomComponentRegistry().registerBuilder(
-      'productdetail',
-      (context, stateAccessor) {
-        // Access data from any page in the flow
-        final stockData = stateAccessor.getPageData('manageStock');
-
-        // Build your component with access to all this data
-        return ProductSelectionCard(
-          stateData: stockData,
-          pageSchema: 'RECORDSTOCK',
-        );
-      },
-    );
-    CustomComponentRegistry().registerBuilder(
-      'productVariant',
-      (context, stateAccessor) {
-        final stockData = stateAccessor.getPageData('manageStock');
-
-        return ProductSelectionCard(
-          stateData: stockData,
-          pageSchema: 'RECORDLESSEXCESS',
-          formKey: 'productVariant',
-        );
-      },
-    );
-    CustomComponentRegistry().registerBuilder(
-      'stockReconciliationCard',
-      (context, stateAccessor) {
-        // Access data from stock reconciliation page
-        final reconciliationData = stateAccessor.getPageData('stockRecon');
-
-        // Build stock reconciliation component with facility, product, and metrics
-        return StockReconciliationCard(
-          stateData: reconciliationData,
-          pageSchema: 'stockReconciliationDetails',
-        );
-      },
-    );
+    // Custom form components (resourceCard, stock, stock reconciliation,
+    // referral): shared with the browser preview.
+    HcmCustomWidgets.translate =
+        (context, key) => AppLocalizations.of(context).translate(key);
+    HcmCustomWidgets.userActionRepository =
+        (context) => context.read<UserActionLocalRepository>();
+    registerHcmCustomComponents();
     FunctionRegistries(context).registerAll();
     registerTaskFunctions();
 

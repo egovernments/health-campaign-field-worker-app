@@ -7,13 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 
-import '../../utils/utils.dart';
+import '../context_extensions.dart';
 import '../localized.dart';
 
 class CycleDropDown extends LocalizedStatefulWidget {
   const CycleDropDown({
     super.key,
-    super.appLocalizations,
   });
 
   @override

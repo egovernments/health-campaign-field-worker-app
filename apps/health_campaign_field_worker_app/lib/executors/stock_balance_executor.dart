@@ -9,7 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:transit_post/data/repositories/local/user_action.dart';
 
 import '../models/entities/roles_type.dart';
-import '../utils/stock_calculation_utils.dart';
+import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 import '../utils/utils.dart';
 
 /// Executor that maintains running stock balances in UserAction records.

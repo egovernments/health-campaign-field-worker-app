@@ -70,6 +70,8 @@ dependencies:
   transit_post: ^1.0.0
   digit_face_verification:
     path: ../../packages/digit_face_verification
+  hcm_custom_widgets:
+    path: ../../packages/hcm_custom_widgets
   audioplayers: ^5.2.1
   flutter_nearby_connections:
     git:

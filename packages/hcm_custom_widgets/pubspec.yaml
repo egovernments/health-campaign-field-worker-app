@@ -1,0 +1,25 @@
+name: hcm_custom_widgets
+description: HCM custom form components (resource card, stock, stock reconciliation and referral widgets) shared by the field worker app and the browser flow preview. Plain Flutter, so they run on Android and the web.
+version: 0.0.1
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.4.3 <4.0.0'
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  collection: ^1.18.0
+  digit_crud_bloc: ^0.1.0
+  digit_data_model: ^1.5.0
+  digit_flow_builder: ^0.2.0
+  digit_forms_engine: ^0.1.1
+  digit_ui_components: ^0.3.2
+  flutter_bloc: ^8.1.5
+  flutter_styled_toast: ^2.2.1
+  intl: ^0.19.0
+  reactive_forms: ^17.0.0
+
+dev_dependencies:
+  flutter_lints: ^4.0.0

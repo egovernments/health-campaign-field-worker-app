@@ -15,7 +15,7 @@ import '../../blocs/app_initialization/app_initialization.dart';
 import '../../models/entities/roles_type.dart';
 import '../../utils/function_registries.dart';
 import '../../utils/i18_key_constants.dart' as i18;
-import '../../utils/stock_calculation_utils.dart';
+import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 import '../../utils/utils.dart';
 import '../localized.dart';
 

@@ -14,11 +14,10 @@ import 'package:digit_ui_components/digit_components.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:reactive_forms/reactive_forms.dart';
-import 'package:transit_post/data/repositories/local/user_action.dart';
+import '../host.dart';
 
-import '../../models/entities/roles_type.dart';
-import '../../utils/stock_calculation_utils.dart';
-import '../../utils/utils.dart';
+import '../stock_calculation_utils.dart';
+import '../context_extensions.dart';
 import '../localized.dart';
 
 class ProductSelectionCard extends LocalizedStatefulWidget {
@@ -28,7 +27,6 @@ class ProductSelectionCard extends LocalizedStatefulWidget {
 
   const ProductSelectionCard({
     super.key,
-    super.appLocalizations,
     required this.stateData,
     required this.pageSchema,
     this.formKey = 'productdetail',
@@ -272,7 +270,8 @@ class _ProductSelectionCardState extends LocalizedState<ProductSelectionCard> {
     if (facilityId.isEmpty || productIds.isEmpty) return balances;
 
     try {
-      final userActionRepo = context.read<UserActionLocalRepository>();
+      final userActionRepo = HcmCustomWidgets.userActionRepository?.call(context);
+      if (userActionRepo == null) return balances;
       final balanceKeys =
           productIds.map((id) => generateBalanceKey(facilityId, id)).toList();
 

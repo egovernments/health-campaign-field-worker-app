@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 
-import '../../utils/utils.dart';
+import '../context_extensions.dart';
 import '../localized.dart';
 
 class EvaluationKeyDropDown extends LocalizedStatefulWidget {
@@ -17,7 +17,6 @@ class EvaluationKeyDropDown extends LocalizedStatefulWidget {
   final String formControlName;
   const EvaluationKeyDropDown({
     super.key,
-    super.appLocalizations,
     required this.schemaName,
     required this.formControlName,
   });

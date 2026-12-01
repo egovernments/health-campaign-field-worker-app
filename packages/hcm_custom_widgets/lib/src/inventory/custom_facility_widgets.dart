@@ -8,8 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 
-import '../../models/entities/roles_type.dart';
-import '../../utils/extensions/extensions.dart';
+import '../context_extensions.dart';
 import '../localized.dart';
 
 class FacilityCard extends LocalizedStatefulWidget {
@@ -20,7 +19,6 @@ class FacilityCard extends LocalizedStatefulWidget {
 
   const FacilityCard(
       {super.key,
-      super.appLocalizations,
       required this.formKey,
       required this.dependantFormKey,
       required this.stateData,

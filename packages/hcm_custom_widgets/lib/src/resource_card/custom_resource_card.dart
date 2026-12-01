@@ -13,8 +13,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_styled_toast/flutter_styled_toast.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 
-import '../../utils/i18_key_constants.dart' as i18;
-import '../../utils/utils.dart';
+import '../i18n.dart' as i18;
+import '../context_extensions.dart';
 import '../localized.dart';
 import 'resource_beneficiary_card.dart';
 
@@ -26,7 +26,6 @@ class ResourceCard extends LocalizedStatefulWidget {
 
   const ResourceCard(
       {super.key,
-      super.appLocalizations,
       this.label,
       this.readOnly = false,
       this.stateData,

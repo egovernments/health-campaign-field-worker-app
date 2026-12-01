@@ -13,7 +13,7 @@ import 'package:transit_post/data/repositories/remote/user_action.dart';
 import '../../data/local_store/no_sql/schema/app_configuration.dart';
 import '../../data/local_store/secure_store/secure_store.dart';
 import '../../data/repositories/remote/bandwidth_check.dart';
-import '../../utils/stock_calculation_utils.dart';
+import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 import '../../models/downsync/downsync.dart';
 import '../../models/entities/roles_type.dart';
 import '../../utils/background_service.dart';

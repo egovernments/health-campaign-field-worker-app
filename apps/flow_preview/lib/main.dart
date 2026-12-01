@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:location/location.dart';
 
+import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 import 'src/app_shell.dart';
 import 'src/app_actions/app_actions.dart';
 import 'src/digit_account.dart';
@@ -29,6 +30,8 @@ Future<void> main() async {
   data_model_mappers.initializeMappers();
   PreviewSession.apply();
   registerAppActions();
+  // The app's custom form components, from the shared package.
+  registerHcmCustomComponents();
   final sql = LocalSqlDataStore();
   try {
     await seedUniqueIdPool(sql);
@@ -88,6 +91,27 @@ class _FlowPreviewAppState extends State<FlowPreviewApp> {
             BlocProvider(
                 create: (_) => DigitScannerBloc(const DigitScannerState())),
             BlocProvider(create: (_) => FormsBloc()),
+            // Used by the custom components (resourceCard, referral and
+            // stock facility pickers), as in the app (lib/app.dart).
+            BlocProvider(
+              create: (context) => ProductVariantBloc(
+                const ProductVariantEmptyState(),
+                context.read<
+                    LocalRepository<ProductVariantModel,
+                        ProductVariantSearchModel>>(),
+                context.read<
+                    LocalRepository<ProjectResourceModel,
+                        ProjectResourceSearchModel>>(),
+              ),
+            ),
+            BlocProvider(
+              create: (context) => ProjectFacilityBloc(
+                const ProjectFacilityState.loading(),
+                projectFacilityDataRepository: context.read<
+                    LocalRepository<ProjectFacilityModel,
+                        ProjectFacilitySearchModel>>(),
+              ),
+            ),
           ],
           child: ValueListenableBuilder<List<PreviewMessage>>(
             valueListenable: _messages,

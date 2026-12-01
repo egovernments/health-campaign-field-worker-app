@@ -100,6 +100,11 @@ class PreviewRepositories extends StatelessWidget {
           create: (_) => ProductVariantLocalRepository(
               sql, ProductVariantOpLogManager(isar)),
         ),
+        RepositoryProvider<
+            LocalRepository<ProjectResourceModel, ProjectResourceSearchModel>>(
+          create: (_) => ProjectResourceLocalRepository(
+              sql, ProjectResourceOpLogManager(isar)),
+        ),
         RepositoryProvider<LocalRepository<FacilityModel, FacilitySearchModel>>(
           create: (_) => FacilityLocalRepository(sql, FacilityOpLogManager(isar)),
         ),

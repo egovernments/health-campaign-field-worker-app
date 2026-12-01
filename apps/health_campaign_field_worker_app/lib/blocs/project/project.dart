@@ -39,7 +39,7 @@ import '../../models/entities/roles_type.dart';
 import '../../utils/download_image.dart';
 import '../../utils/environment_config.dart';
 import '../../utils/least_level_boundary_singleton.dart';
-import '../../utils/stock_calculation_utils.dart';
+import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 import '../../utils/utils.dart';
 import '../auth/auth.dart';
 import '../push_notification/push_notification.dart';

@@ -727,6 +727,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.2"
+  hcm_custom_widgets:
+    dependency: "direct main"
+    description:
+      path: "../../packages/hcm_custom_widgets"
+      relative: true
+    source: path
+    version: "0.0.1"
   horizontal_data_table:
     dependency: transitive
     description:

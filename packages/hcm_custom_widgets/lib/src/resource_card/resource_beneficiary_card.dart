@@ -8,7 +8,7 @@ import 'package:digit_ui_components/widgets/molecules/show_pop_up.dart';
 import 'package:flutter/material.dart';
 import 'package:reactive_forms/reactive_forms.dart';
 
-import '../../utils/i18_key_constants.dart' as i18;
+import '../i18n.dart' as i18;
 import '../localized.dart';
 
 class ResourceBeneficiaryCard extends LocalizedStatefulWidget {
@@ -23,7 +23,6 @@ class ResourceBeneficiaryCard extends LocalizedStatefulWidget {
 
   const ResourceBeneficiaryCard({
     super.key,
-    super.appLocalizations,
     required this.onDelete,
     required this.cardIndex,
     required this.form,

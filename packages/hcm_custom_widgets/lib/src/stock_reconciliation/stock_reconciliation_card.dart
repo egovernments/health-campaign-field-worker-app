@@ -13,10 +13,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
-import '../../../utils/i18_key_constants.dart' as i18;
-import '../../models/entities/roles_type.dart';
-import '../../utils/stock_calculation_utils.dart';
-import '../../utils/utils.dart';
+import '../i18n.dart' as i18;
+import '../stock_calculation_utils.dart';
+import '../context_extensions.dart';
 import '../localized.dart';
 
 /// GlobalKey to access StockReconciliationCard state for validation
@@ -39,7 +38,6 @@ class StockReconciliationCard extends LocalizedStatefulWidget {
 
   const StockReconciliationCard({
     super.key,
-    super.appLocalizations,
     this.label,
     this.readOnly = false,
     this.stateData,
