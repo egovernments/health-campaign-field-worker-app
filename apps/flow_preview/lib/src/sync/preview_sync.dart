@@ -14,9 +14,12 @@ import 'package:digit_data_model/data/repositories/package_repository/remote/sto
 import 'package:digit_data_model/data/repositories/package_repository/remote/stock_reconciliation.dart';
 import 'package:digit_data_model/data/repositories/package_repository/remote/task.dart';
 import 'package:digit_data_model/data/repositories/package_repository/remote/pgr_service.dart';
+import 'package:digit_data_model/data/repositories/package_repository/remote/unique_id_pool.dart';
 import 'package:digit_data_model/data_model.dart';
 import 'package:digit_data_model/models/entities/hf_referral.dart';
 import 'package:dio/dio.dart';
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -322,6 +325,67 @@ class PreviewSync {
       debugPrint('PreviewSync: downloaded ${offset > total ? total : offset}/$total');
     }
     await prefs.setInt(key, startedAt);
+    return total;
+  }
+
+  /// A stable id for this browser, sent as the device to the ID service.
+  static Future<String> _deviceUuid() async {
+    final prefs = await SharedPreferences.getInstance();
+    var id = prefs.getString('preview.deviceUuid');
+    if (id == null) {
+      final r = Random.secure();
+      String hex(int n) =>
+          List.generate(n, (_) => r.nextInt(16).toRadixString(16)).join();
+      id = '${hex(8)}-${hex(4)}-4${hex(3)}-${hex(4)}-${hex(12)}';
+      await prefs.setString('preview.deviceUuid', id);
+    }
+    return id;
+  }
+
+  /// Downloads unique beneficiary IDs for the signed-in user into the local
+  /// ID pool, as the app's UniqueIdBloc does. Returns how many were saved.
+  static Future<int> downloadBeneficiaryIds(
+    BuildContext context,
+    DigitAccount account, {
+    int batchSize = 10,
+    void Function(int done, int total)? onProgress,
+  }) async {
+    final userId = account.userUuid;
+    if (!account.signedIn || userId == null) {
+      throw StateError('Sign in to download beneficiary IDs');
+    }
+    final actions = (await actionMap(account))[DataModelType.uniqueId];
+    if (actions == null) {
+      throw StateError('No beneficiary ID service in the service registry');
+    }
+    final remote = UniqueIdPoolRemoteRepository(account.api(), actionMap: actions);
+    final local = context
+        .read<LocalRepository<UniqueIdPoolModel, UniqueIdPoolSearchModel>>();
+    final deviceUuid = await _deviceUuid();
+    var offset = 0;
+    var total = 0;
+    while (true) {
+      final response = await remote.searchWithMetadata(
+        UniqueIdPoolSearchModel(
+          deviceInfo: 'flow-preview browser',
+          userUuid: userId,
+          deviceUuid: deviceUuid,
+          tenantId: account.tenantId,
+          count: batchSize,
+          fetchAllocatedIds: false,
+        ),
+        limit: batchSize,
+        offSet: offset,
+      );
+      final batch = response.models;
+      await local.bulkCreate(batch);
+      offset += batch.length;
+      final limit = response.totalLimit;
+      onProgress?.call(offset, limit > 0 ? limit : offset);
+      debugPrint('PreviewSync: beneficiary IDs $offset/$limit');
+      total = offset;
+      if (batch.isEmpty || response.fetchLimit == 0 || offset >= limit) break;
+    }
     return total;
   }
 }

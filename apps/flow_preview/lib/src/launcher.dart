@@ -102,9 +102,9 @@ Future<void> applySessionFor(
     return;
   }
   if (!context.mounted) return;
-  await seedUniqueIdPool(context.read<LocalSqlDataStore>(),
-      userUuid: account.userUuid!,
-      tenantId: account.tenantId ?? PreviewSession.tenantId);
+  // Real IDs come from the beneficiary ID download, as in the app.
+  await removeInventedIds(
+      context.read<LocalSqlDataStore>(), account.userUuid!);
   applySignedInSession(
     tenantId: account.tenantId ?? PreviewSession.tenantId,
     userUuid: account.userUuid!,

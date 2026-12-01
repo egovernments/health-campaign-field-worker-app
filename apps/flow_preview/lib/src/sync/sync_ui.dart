@@ -111,6 +111,50 @@ Future<void> runBeneficiaryDownload(BuildContext context) async {
   );
 }
 
+/// Downloads beneficiary IDs, with a progress dialog (the app's
+/// BeneficiaryIdDownSyncPage).
+Future<int> runIdDownload(BuildContext context) async {
+  final account = context.read<DigitAccount>();
+  final navigator = Navigator.of(context);
+  final progress = ValueNotifier<String>('');
+  unawaited(showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => ValueListenableBuilder<String>(
+      valueListenable: progress,
+      builder: (ctx, text, _) => DigitSyncDialogContent(
+        type: DialogType.inProgress,
+        label: '${_t(context, 'BENEFICIARY_ID_DOWNLOAD_IN_PROGRESS')}\n$text',
+      ),
+    ),
+  ));
+  Object? error;
+  var count = 0;
+  try {
+    count = await PreviewSync.downloadBeneficiaryIds(context, account,
+        onProgress: (done, all) => progress.value = '$done / $all');
+  } catch (e) {
+    error = e;
+    debugPrint('Beneficiary ID download failed: $e');
+  }
+  navigator.pop();
+  if (context.mounted) {
+    await DigitSyncDialog.show(
+      context,
+      type: error == null ? DialogType.complete : DialogType.failed,
+      barrierDismissible: true,
+      label: error == null
+          ? '${_t(context, 'BENEFICIARY_ID_DOWNLOAD_COMPLETED')}: $count'
+          : '${_t(context, 'BENEFICIARY_ID_DOWNLOAD_FAILED')}\n$error',
+      primaryAction: DigitDialogActions(
+        label: _t(context, 'SYNC_DIALOG_CLOSE_BUTTON_LABEL'),
+        action: (ctx) => Navigator.pop(ctx),
+      ),
+    );
+  }
+  return count;
+}
+
 /// "N records to sync" on home, as in the app.
 class PendingSyncCard extends StatefulWidget {
   const PendingSyncCard({super.key});

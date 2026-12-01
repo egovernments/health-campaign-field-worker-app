@@ -26,7 +26,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:isar/isar.dart';
 
+import '../digit_account.dart';
 import '../session.dart';
+import '../sync/sync_ui.dart';
 import 'eligibility_navigation_executor.dart';
 
 /// Registers the stand-ins. Call once at start-up.
@@ -40,9 +42,7 @@ void registerAppActions() {
   registry.register(
       'UPDATE_STOCK_BALANCE', _NoteExecutor('UPDATE_STOCK_BALANCE', null));
   registry.register(
-      'NAVIGATE_TO_BENEFICIARY_ID_DOWN_SYNC',
-      _NoteExecutor('NAVIGATE_TO_BENEFICIARY_ID_DOWN_SYNC',
-          'Downloading beneficiary IDs is not part of the preview; it already has sample IDs.'));
+      'NAVIGATE_TO_BENEFICIARY_ID_DOWN_SYNC', _IdDownloadExecutor());
 }
 
 /// Invented IDs for the "Unique beneficiary id" option. Clearly fake.
@@ -91,6 +91,17 @@ Future<void> seedUniqueIdPool(
             ClientAuditDetails(createdBy: userUuid, createdTime: now + i),
       ),
   ]);
+}
+
+/// Removes the invented IDs of [userUuid]: a signed-in user gets real IDs
+/// from the server (the ID download), as in the app, and the server would
+/// reject invented ones.
+Future<void> removeInventedIds(LocalSqlDataStore sql, String userUuid,
+    {String prefix = 'PREVIEW'}) async {
+  await sql.customStatement(
+    'DELETE FROM unique_id_pool WHERE user_uuid = ? AND id LIKE ?',
+    [userUuid, '$prefix-%'],
+  );
 }
 
 /// The repository the app provides for the ID pool; also provided to the
@@ -210,6 +221,32 @@ class _UpdateIdentifierStatusExecutor extends ActionExecutor {
 
 /// Skips an action that only makes sense in the field worker app, optionally
 /// telling the user why.
+/// The app's beneficiary ID download (NavigateToBeneficiaryIdDownSync):
+/// fetch IDs from the server for the signed-in user, then refresh the
+/// pool count on the page. Without sign-in the sample IDs are used.
+class _IdDownloadExecutor extends ActionExecutor {
+  @override
+  bool canHandle(String actionType) =>
+      actionType == 'NAVIGATE_TO_BENEFICIARY_ID_DOWN_SYNC';
+
+  @override
+  Future<Map<String, dynamic>> execute(
+    ActionConfig action,
+    BuildContext context,
+    Map<String, dynamic> contextData,
+  ) async {
+    if (!context.read<DigitAccount>().signedIn) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
+          content: Text('Sign in to download beneficiary IDs; '
+              'the sample session uses invented IDs.')));
+      return contextData;
+    }
+    await runIdDownload(context);
+    if (!context.mounted) return contextData;
+    return _LoadUniqueIdPoolExecutor().execute(action, context, contextData);
+  }
+}
+
 class _NoteExecutor extends ActionExecutor {
   final String type;
   final String? message;
