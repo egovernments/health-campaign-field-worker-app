@@ -164,6 +164,41 @@ abstract class OpLogManager<T extends EntityModel> {
     return count;
   }
 
+  /// Edits and deletes by [createdBy] whose record has no create entry
+  /// here (made before the oplog was kept, or downloaded without an id).
+  /// Their server id has to be looked up on the server.
+  static List<OpLog> orphanEdits(String createdBy) => _all((w) =>
+      w.createdBy == createdBy &&
+      !w.syncedUp &&
+      w.serverGeneratedId == null &&
+      (w.operation == DataOperation.update ||
+          w.operation == DataOperation.delete) &&
+      !_all((c) =>
+              c.clientReferenceId == w.clientReferenceId &&
+              (c.operation == DataOperation.create ||
+                  c.operation == DataOperation.singleCreate))
+          .isNotEmpty).toList();
+
+  /// Records the server id of [clientReferenceId] on all its entries.
+  static Future<void> attachServerId(
+      String clientReferenceId, String serverGeneratedId, int rowVersion) async {
+    for (final e
+        in _all((e) => e.clientReferenceId == clientReferenceId).toList()) {
+      e
+        ..serverGeneratedId = serverGeneratedId
+        ..rowVersion = rowVersion;
+      _store(e);
+    }
+  }
+
+  /// The server does not have the record: upload the edit as its create.
+  static Future<void> turnIntoCreate(int id) async {
+    final e = _webOpLogs[id];
+    if (e == null) return;
+    e.operation = DataOperation.create;
+    _store(e);
+  }
+
   /// What is still pending for [createdBy], for messages ("household
   /// update", ...).
   static List<String> pendingSummary(String createdBy) => _all((e) =>

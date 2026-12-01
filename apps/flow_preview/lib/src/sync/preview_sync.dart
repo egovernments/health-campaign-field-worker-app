@@ -194,6 +194,7 @@ class PreviewSync {
     final progress = SyncServiceSingleton()
         .progressStream
         .listen((p) => onProgress?.call('${p.operation}: ${p.entityType}'));
+    await _repairOrphanEdits(remotes, userId);
     final requeued = await OpLogManager.requeueMissingServerIds(userId);
     if (requeued > 0) {
       debugPrint('PreviewSync: re-checking server ids for $requeued records');
@@ -387,5 +388,62 @@ class PreviewSync {
       if (batch.isEmpty || response.fetchLimit == 0 || offset >= limit) break;
     }
     return total;
+  }
+
+  /// Edits whose record has no create entry in this browser: find the record
+  /// on the server by client reference id and attach its id, or, if the
+  /// server does not have it, upload the edit as a create.
+  static Future<void> _repairOrphanEdits(
+      List<RemoteRepository> remotes, String userId) async {
+    final orphans = OpLogManager.orphanEdits(userId);
+    if (orphans.isEmpty) return;
+    final byType = orphans.groupListsBy((e) => e.entityType);
+    for (final group in byType.entries) {
+      final refs = group.value
+          .map((e) => e.clientReferenceId)
+          .whereNotNull()
+          .toSet()
+          .toList();
+      final remote = remotes.firstWhereOrNull((r) => r.type == group.key);
+      final EntitySearchModel? query = switch (group.key) {
+        DataModelType.individual => IndividualSearchModel(clientReferenceId: refs),
+        DataModelType.household => HouseholdSearchModel(clientReferenceId: refs),
+        DataModelType.householdMember =>
+          HouseholdMemberSearchModel(clientReferenceId: refs),
+        DataModelType.projectBeneficiary =>
+          ProjectBeneficiarySearchModel(clientReferenceId: refs),
+        DataModelType.task => TaskSearchModel(clientReferenceId: refs),
+        DataModelType.sideEffect => SideEffectSearchModel(clientReferenceId: refs),
+        DataModelType.referral => ReferralSearchModel(clientReferenceId: refs),
+        _ => null,
+      };
+      if (remote == null || query == null) continue;
+      List<EntityModel> found;
+      try {
+        found = (await remote.search(query)).cast<EntityModel>();
+      } catch (e) {
+        debugPrint('PreviewSync: could not look up ${group.key.name}: $e');
+        continue;
+      }
+      final ids = <String, (String, int)>{};
+      for (final m in found) {
+        final map = m.toMap();
+        final ref = map['clientReferenceId'] as String?;
+        final id = map['id'] as String?;
+        if (ref != null && id != null) {
+          ids[ref] = (id, (map['rowVersion'] as num?)?.toInt() ?? 1);
+        }
+      }
+      for (final e in group.value) {
+        final hit = ids[e.clientReferenceId];
+        if (hit != null) {
+          await OpLogManager.attachServerId(e.clientReferenceId!, hit.$1, hit.$2);
+        } else if (e.operation == DataOperation.update) {
+          await OpLogManager.turnIntoCreate(e.id);
+        }
+      }
+      debugPrint('PreviewSync: ${group.key.name}: ${ids.length} found on the '
+          'server, ${group.value.length - ids.length} to create');
+    }
   }
 }

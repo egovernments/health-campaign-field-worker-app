@@ -31,6 +31,16 @@ abstract class OpLogManager<T extends EntityModel> {
   /// Browser-only (see oplog_web.dart).
   static List<String> pendingSummary(String createdBy) => const [];
 
+  /// Browser-only (see oplog_web.dart).
+  static List<OpLog> orphanEdits(String createdBy) => const [];
+
+  /// Browser-only (see oplog_web.dart).
+  static Future<void> attachServerId(String clientReferenceId,
+      String serverGeneratedId, int rowVersion) async {}
+
+  /// Browser-only (see oplog_web.dart).
+  static Future<void> turnIntoCreate(int id) async {}
+
   /// Entries by [createdBy] not yet synced up (SyncBloc's pending count).
   /// Here, next to the Isar queries, so callers stay platform-neutral.
   static Future<List<OpLog>> notSyncedUp(Isar isar, String createdBy) =>
