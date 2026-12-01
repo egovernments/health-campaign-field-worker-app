@@ -61,6 +61,7 @@ class _FlowPreviewAppState extends State<FlowPreviewApp> {
   @override
   void initState() {
     super.initState();
+    _account.sql = widget.sql;
     if (isEmbedded) {
       EmbedController.instance
           .start(router: _router, account: _account, messages: _messages);

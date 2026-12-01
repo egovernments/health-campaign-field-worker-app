@@ -3,6 +3,7 @@ import 'package:digit_data_model/data_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import 'master_data.dart';
 import 'messages_loader.dart'
     show MessageServerSettings, fetchProjectConfigs, useDevProxy;
 import 'session.dart';
@@ -40,6 +41,10 @@ class DigitAccount extends ChangeNotifier {
   List<Map<String, dynamic>> projectConfigs = const [];
   bool loadingConfigs = false;
   String? configsError;
+
+  /// The local database, for the project's facilities and products
+  /// (set at start-up).
+  LocalSqlDataStore? sql;
 
   bool get signedIn => _token != null;
   String get userName =>
@@ -287,6 +292,13 @@ class DigitAccount extends ChangeNotifier {
     }
     notifyListeners();
     await loadProjectConfigs();
+    // Facilities and products, for the stock, referral and delivery
+    // components. Not awaited: the flows can open while it downloads.
+    final db = sql;
+    if (db != null && signedIn) {
+      downloadProjectMasterData(_dio(), db, p, tenantId: tenantId)
+          .then((_) => notifyListeners());
+    }
   }
 
   /// Pulls every FormConfig created for the selected project.
