@@ -1,10 +1,17 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
-// No service worker: the preview is embedded in the campaign console and
-// must show the newly deployed build on the next load, not a cached one.
-// Caching is left to HTTP headers on the server.
-//
+// Not Flutter's own service worker (--pwa-strategy=none): it serves cached
+// builds first, and the preview, embedded in the campaign console, must show
+// a newly deployed build on the next load. flow_preview_sw.js is network
+// first instead: online it always loads the newest build and data; offline
+// it runs from what was last loaded (see that file).
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('flow_preview_sw.js').catch((e) => {
+    console.warn('Flow preview: offline support unavailable:', e);
+  });
+}
+
 // CanvasKit from this build (copied in by --no-web-resources-cdn), resolved
 // against <base href>, instead of www.gstatic.com.
 _flutter.loader.load({

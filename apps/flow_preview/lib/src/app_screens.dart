@@ -410,6 +410,15 @@ class AppHomePage extends StatelessWidget {
     final textTheme = theme.digitTextTheme(context);
     final account = context.read<DigitAccount>();
     final width = MediaQuery.of(context).size.width;
+    // Opened at #/home without a session (e.g. after signing out in another
+    // tab): start from the language screen, as the app would.
+    if (!account.signedIn && !isEmbedded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          context.router.replaceAll([const AppLanguageRoute()]);
+        }
+      });
+    }
     return ListenableBuilder(
       listenable: account,
       builder: (context, _) {

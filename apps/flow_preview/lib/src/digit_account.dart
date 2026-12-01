@@ -3,9 +3,15 @@ import 'package:digit_data_model/data_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import 'dart:async';
+import 'dart:convert';
+
+import 'config_loader.dart' show parseConfig;
+import 'embed/embed.dart' show isEmbedded;
 import 'master_data.dart';
+import 'saved_session.dart';
 import 'messages_loader.dart'
-    show MessageServerSettings, fetchProjectConfigs, useDevProxy;
+    show MessageServerSettings, fetchMessagesFor, fetchProjectConfigs, useDevProxy;
 import 'session.dart';
 
 /// A real DIGIT sign-in for the preview, so flows run with the user's actual
@@ -225,6 +231,78 @@ class DigitAccount extends ChangeNotifier {
     return out;
   }
 
+  Timer? _saveTimer;
+
+  /// Saves the session (debounced) after every change, so a reload can
+  /// restore it. Not in the console embed, whose session is the console's.
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    final db = sql;
+    if (db == null || isEmbedded) return;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 300), () {
+      saveSession(db, signedIn ? _toSession() : null).catchError(
+          (Object e) => debugPrint('Preview: could not save the session: $e'));
+    });
+  }
+
+  Map<String, dynamic> _toSession() => {
+        'host': host,
+        'tenantId': tenantId,
+        'hierarchyType': hierarchyType,
+        'token': _token,
+        'userInfo': _userInfo,
+        'projects': [for (final p in projects) p.toMap()],
+        'projectId': project?.id,
+        'boundary': boundary?.toMap(),
+        'boundaryTree': [for (final b in boundaryTree) b.toMap()],
+        'projectConfigs': projectConfigs,
+      };
+
+  /// Restores the session saved by an earlier visit. Returns whether there
+  /// was one. The token may have expired; server calls then fail until the
+  /// user signs in again (Logout, then Login).
+  Future<bool> restoreSession() async {
+    final db = sql;
+    if (db == null || isEmbedded) return false;
+    try {
+      final s = await loadSavedSession(db);
+      if (s == null || s['token'] == null || s['tenantId'] == null) return false;
+      host = s['host'] as String?;
+      tenantId = s['tenantId'] as String;
+      hierarchyType = s['hierarchyType'] as String?;
+      _token = s['token'] as String;
+      _userInfo = Map<String, dynamic>.from(s['userInfo'] as Map);
+      projects = [
+        for (final p in (s['projects'] as List? ?? const []))
+          ProjectModelMapper.fromMap(Map<String, dynamic>.from(p as Map))
+      ];
+      project = projects.firstWhereOrNull((p) => p.id == s['projectId']);
+      boundary = s['boundary'] == null
+          ? null
+          : BoundaryModelMapper.fromMap(
+              Map<String, dynamic>.from(s['boundary'] as Map));
+      boundaryTree = [
+        for (final b in (s['boundaryTree'] as List? ?? const []))
+          BoundaryModelMapper.fromMap(Map<String, dynamic>.from(b as Map))
+      ];
+      projectConfigs = [
+        for (final c in (s['projectConfigs'] as List? ?? const []))
+          Map<String, dynamic>.from(c as Map)
+      ];
+      useTenant(tenantId!);
+      final hierarchy = project?.additionalDetails?.hierarchyType ?? hierarchyType;
+      if (hierarchy != null) {
+        DigitDataModelSingleton().setHierarchyType(hierarchy);
+      }
+      return true;
+    } catch (e) {
+      debugPrint('Preview: could not restore the session: $e');
+      return false;
+    }
+  }
+
   void signOut() {
     _token = null;
     _userInfo = null;
@@ -305,9 +383,12 @@ class DigitAccount extends ChangeNotifier {
   }
 
   /// Pulls every FormConfig created for the selected project.
-  Future<void> loadProjectConfigs() async {
+  /// [keepOnError]: a refresh of a restored session (maybe offline) keeps
+  /// the saved configs if the server cannot be reached.
+  Future<void> loadProjectConfigs({bool keepOnError = false}) async {
     final ref = project?.referenceID;
-    projectConfigs = const [];
+    final previous = projectConfigs;
+    if (!keepOnError) projectConfigs = const [];
     configsError = null;
     if (ref == null) {
       configsError = 'This project has no reference ID, so its configs cannot be found.';
@@ -319,10 +400,28 @@ class DigitAccount extends ChangeNotifier {
     try {
       projectConfigs = await fetchProjectConfigs(ref, tenantId: tenantId);
     } catch (e) {
-      configsError = 'Could not load configs for $ref: $e';
+      if (keepOnError && previous.isNotEmpty) {
+        projectConfigs = previous;
+      } else {
+        configsError = 'Could not load configs for $ref: $e';
+      }
     } finally {
       loadingConfigs = false;
       notifyListeners();
+    }
+    unawaited(_prefetchModuleMessages());
+  }
+
+  /// Fetches every module's messages once while online, as the app downloads
+  /// its localisations at login, so modules show their labels offline too
+  /// (the service worker keeps the responses).
+  Future<void> _prefetchModuleMessages() async {
+    for (final c in projectConfigs) {
+      try {
+        await fetchMessagesFor(parseConfig(jsonEncode(c)));
+      } catch (_) {
+        // Offline or not a module config: skip.
+      }
     }
   }
 

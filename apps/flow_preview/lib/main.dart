@@ -50,13 +50,18 @@ Future<void> main() async {
   // On a DIGIT domain, the environment's tenant and locale, for browsers
   // with no campaign console session.
   await MessageServerSettings.loadConsoleConfig();
-  runApp(FlowPreviewApp(sql: sql));
+  // The session of an earlier visit (also offline), as the app keeps its
+  // login across restarts.
+  final account = DigitAccount()..sql = sql;
+  await account.restoreSession();
+  runApp(FlowPreviewApp(sql: sql, account: account));
 }
 
 class FlowPreviewApp extends StatefulWidget {
   final LocalSqlDataStore sql;
+  final DigitAccount account;
 
-  const FlowPreviewApp({super.key, required this.sql});
+  const FlowPreviewApp({super.key, required this.sql, required this.account});
 
   @override
   State<FlowPreviewApp> createState() => _FlowPreviewAppState();
@@ -65,15 +70,42 @@ class FlowPreviewApp extends StatefulWidget {
 class _FlowPreviewAppState extends State<FlowPreviewApp> {
   final _router = PreviewRouter();
   final _messages = PreviewMessages();
-  final _account = DigitAccount();
+  late final DigitAccount _account = widget.account;
 
   @override
   void initState() {
     super.initState();
-    _account.sql = widget.sql;
+    // Restored session: load the app's labels (from the cache when offline).
+    if (_account.signedIn && !isEmbedded) {
+      loadShellMessagesInto(_messages);
+      _loadBoundaryMessages();
+      // Fresh configs (and their messages) when online; the saved ones
+      // otherwise.
+      if (_account.project != null) {
+        _account.loadProjectConfigs(keepOnError: true);
+      }
+    }
     if (isEmbedded) {
       EmbedController.instance
           .start(router: _router, account: _account, messages: _messages);
+    }
+  }
+
+  /// Boundary names (hcm-boundary-<hierarchy>), shown before a module opens.
+  Future<void> _loadBoundaryMessages() async {
+    final hierarchy = _account.project?.additionalDetails?.hierarchyType ??
+        _account.hierarchyType;
+    if (hierarchy == null) return;
+    try {
+      final s = await MessageServerSettings.load();
+      _messages.addAll(await fetchMessages(
+        host: s.host,
+        tenantId: _account.tenantId ?? s.tenant,
+        locale: s.locale,
+        modules: 'hcm-boundary-${hierarchy.toLowerCase()}',
+      ));
+    } catch (e) {
+      debugPrint('Preview: could not load boundary names: $e');
     }
   }
 
