@@ -25,6 +25,12 @@ abstract class OpLogManager<T extends EntityModel> {
   /// Browser-only (see oplog_web.dart).
   static Future<void> clearWebEntries() async {}
 
+  /// Browser-only (see oplog_web.dart).
+  static Future<int> requeueMissingServerIds(String createdBy) async => 0;
+
+  /// Browser-only (see oplog_web.dart).
+  static List<String> pendingSummary(String createdBy) => const [];
+
   /// Entries by [createdBy] not yet synced up (SyncBloc's pending count).
   /// Here, next to the Isar queries, so callers stay platform-neutral.
   static Future<List<OpLog>> notSyncedUp(Isar isar, String createdBy) =>

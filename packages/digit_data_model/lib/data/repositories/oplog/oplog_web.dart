@@ -132,6 +132,47 @@ abstract class OpLogManager<T extends EntityModel> {
       _all((e) => e.createdBy == createdBy && e.syncedUp && !e.syncedDown)
           .toList();
 
+  /// Edits and deletes wait for their record's server id, which sync-down
+  /// fetches after the create is uploaded. If that lookup gave up (the
+  /// server had not saved the record yet), the edits would wait forever.
+  /// This re-queues the lookup for such creates. Returns how many.
+  static Future<int> requeueMissingServerIds(String createdBy) async {
+    var count = 0;
+    final waiting = _all((e) =>
+        e.createdBy == createdBy &&
+        !e.syncedUp &&
+        e.serverGeneratedId == null &&
+        (e.operation == DataOperation.update ||
+            e.operation == DataOperation.delete)).toList();
+    for (final w in waiting) {
+      final create = _all((e) =>
+          e.clientReferenceId == w.clientReferenceId &&
+          e.operation == DataOperation.create &&
+          e.syncedUp &&
+          e.serverGeneratedId == null).firstOrNull;
+      if (create == null || (!create.syncedDown && !create.nonRecoverableError)) {
+        continue;
+      }
+      create
+        ..syncedDown = false
+        ..syncedDownOn = null
+        ..syncDownRetryCount = 0
+        ..nonRecoverableError = false;
+      _store(create);
+      count++;
+    }
+    return count;
+  }
+
+  /// What is still pending for [createdBy], for messages ("household
+  /// update", ...).
+  static List<String> pendingSummary(String createdBy) => _all((e) =>
+          e.createdBy == createdBy && !(e.syncedUp && e.syncedDown))
+      .map((e) => '${e.entityType.name} ${e.operation.name}'
+          '${e.serverGeneratedId == null ? '' : ' (synced id)'}'
+          '${e.nonRecoverableError ? ' (error)' : ''}')
+      .toList();
+
   Future<List<OpLogEntry<T>>> getPendingUpSync(
     DataModelType type, {
     required String createdBy,

@@ -6,7 +6,7 @@ import 'package:digit_flow_builder/utils/utils.dart';
 /// Sync-down retries and the retry delay (seconds), as in the app's
 /// environment config, now that the preview can sync with the server.
 const syncDownRetryCount = 3;
-const retryTimeInterval = 2;
+const retryTimeInterval = 5;
 
 /// Invented sample session for the preview. No real user, project or place.
 ///

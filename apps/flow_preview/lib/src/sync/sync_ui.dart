@@ -2,6 +2,7 @@
 // pending-records info card and DigitSyncDialog), for the preview.
 import 'dart:async';
 
+import 'package:digit_data_model/data_model.dart';
 import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/theme/spacers.dart';
 import 'package:digit_ui_components/utils/component_utils.dart';
@@ -60,7 +61,8 @@ Future<void> runManualSync(BuildContext context) async {
     label: error == null && left == 0
         ? _t(context, 'SYNC_DIALOG_DATA_SYNCED_TITLE')
         : '${_t(context, 'SYNC_DIALOG_SYNC_FAILED_TITLE')}\n'
-            '${error ?? '$left records not synced'}',
+            '${error ?? '$left records not synced: '
+                '${OpLogManager.pendingSummary(userId).join(', ')}'}',
     primaryAction: DigitDialogActions(
       label: _t(context, 'SYNC_DIALOG_CLOSE_BUTTON_LABEL'),
       action: (ctx) => Navigator.pop(ctx),

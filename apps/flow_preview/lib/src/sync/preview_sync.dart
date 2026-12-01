@@ -22,7 +22,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hcm_sync/hcm_sync.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:survey_form/survey_form.dart' show ServiceLocalRepository, ServiceOpLogManager;
 import 'package:sync_service/sync_service_lib.dart';
+
+import '../repositories.dart' show PreviewIsar;
 
 import '../digit_account.dart';
 import '../session.dart' show syncDownRetryCount;
@@ -188,8 +191,15 @@ class PreviewSync {
     final progress = SyncServiceSingleton()
         .progressStream
         .listen((p) => onProgress?.call('${p.operation}: ${p.entityType}'));
+    final requeued = await OpLogManager.requeueMissingServerIds(userId);
+    if (requeued > 0) {
+      debugPrint('PreviewSync: re-checking server ids for $requeued records');
+    }
     try {
       for (var i = 0; i < 10; i++) {
+        // As SyncService: give the server time to save what was uploaded
+        // before looking it up again.
+        if (i > 0) await Future.delayed(const Duration(seconds: 3));
         final down = (await Future.wait(
                 locals.map((e) => e.getItemsToBeSyncedDown(userId))))
             .expand((e) => e)
@@ -225,13 +235,16 @@ class PreviewSync {
 
   /// The beneficiary repositories the download writes to (app:
   /// ProjectBeneficiariesDownSyncBloc).
-  static List<LocalRepository> _beneficiaryRepositories(BuildContext context) =>
-      localRepositories(context)
-          .where((r) => r is! LocalRepository<StockModel, StockSearchModel> &&
-              r is! LocalRepository<StockReconciliationModel,
-                  StockReconciliationSearchModel> &&
-              r is! LocalRepository<PgrServiceModel, PgrServiceSearchModel>)
-          .toList();
+  static List<LocalRepository> _beneficiaryRepositories(BuildContext context) => [
+        ...localRepositories(context).where((r) =>
+            r is! LocalRepository<StockModel, StockSearchModel> &&
+            r is! LocalRepository<StockReconciliationModel,
+                StockReconciliationSearchModel> &&
+            r is! LocalRepository<PgrServiceModel, PgrServiceSearchModel>),
+        // Surveys (Services), which the app's download also writes.
+        ServiceLocalRepository(
+            context.read<LocalSqlDataStore>(), ServiceOpLogManager(PreviewIsar())),
+      ];
 
   /// Downloads the households and beneficiaries of the selected boundary
   /// from the server, in batches, as the app's beneficiary download does.
@@ -287,7 +300,23 @@ class PreviewSync {
         throw StateError('Unexpected download response');
       }
       total = (downsync['DownsyncCriteria']?['totalCount'] as num?)?.toInt() ?? 0;
-      await SyncServiceSingleton().entityMapper?.writeToEntityDB(downsync, locals);
+      // Write the sections the preview has a repository for; the mapper
+      // throws on any other (e.g. UserActions, FaceAuthEvents).
+      final types = locals.map((r) => r.type).toSet();
+      final writable = <String, dynamic>{};
+      for (final e in downsync.entries) {
+        if (e.key == 'DownsyncCriteria') continue;
+        DataModelType? type;
+        try {
+          type = DataModels.getDataModelForEntityName(e.key);
+        } catch (_) {}
+        if (type != null && types.contains(type)) {
+          writable[e.key] = e.value;
+        } else if (e.value is List && (e.value as List).isNotEmpty) {
+          debugPrint('PreviewSync: skipped ${(e.value as List).length} ${e.key}');
+        }
+      }
+      await SyncServiceSingleton().entityMapper?.writeToEntityDB(writable, locals);
       offset += batchSize;
       onProgress?.call(offset > total ? total : offset, total);
       debugPrint('PreviewSync: downloaded ${offset > total ? total : offset}/$total');
