@@ -199,6 +199,51 @@ abstract class OpLogManager<T extends EntityModel> {
     _store(e);
   }
 
+  /// Creates that never uploaded because they were recorded without (or
+  /// under another) user, while [createdBy] has edits of the same record
+  /// waiting on them: record them as [createdBy]'s so they upload first.
+  static Future<int> adoptUnsyncedCreates(String createdBy) async {
+    var count = 0;
+    final refs = _all((e) =>
+            e.createdBy == createdBy &&
+            !e.syncedUp &&
+            e.serverGeneratedId == null &&
+            (e.operation == DataOperation.update ||
+                e.operation == DataOperation.delete))
+        .map((e) => e.clientReferenceId)
+        .whereNotNull()
+        .toSet();
+    for (final c in _all((c) =>
+        refs.contains(c.clientReferenceId) &&
+        (c.operation == DataOperation.create ||
+            c.operation == DataOperation.singleCreate) &&
+        !c.syncedUp &&
+        c.createdBy != createdBy).toList()) {
+      c.createdBy = createdBy;
+      _store(c);
+      count++;
+    }
+    return count;
+  }
+
+  /// Pending entries of [createdBy] with every entry of the same record,
+  /// for diagnosing records that do not sync.
+  static List<String> debugPending(String createdBy) {
+    final out = <String>[];
+    for (final p in _all(
+        (e) => e.createdBy == createdBy && !(e.syncedUp && e.syncedDown))) {
+      out.add('pending ${p.entityType.name} ${p.clientReferenceId}:');
+      for (final e in _all((e) => e.clientReferenceId == p.clientReferenceId)
+          .sortedBy((e) => e.createdAt)) {
+        out.add('  #${e.id} ${e.operation.name} up=${e.syncedUp} '
+            'down=${e.syncedDown} id=${e.serverGeneratedId ?? '-'} '
+            'nre=${e.nonRecoverableError} retry=${e.syncDownRetryCount} '
+            'by=${e.createdBy == createdBy ? 'me' : (e.createdBy.isEmpty ? 'empty' : 'other')}');
+      }
+    }
+    return out;
+  }
+
   /// What is still pending for [createdBy], for messages ("household
   /// update", ...).
   static List<String> pendingSummary(String createdBy) => _all((e) =>

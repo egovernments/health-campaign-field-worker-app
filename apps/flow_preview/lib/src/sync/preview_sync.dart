@@ -194,6 +194,8 @@ class PreviewSync {
     final progress = SyncServiceSingleton()
         .progressStream
         .listen((p) => onProgress?.call('${p.operation}: ${p.entityType}'));
+    final adopted = await OpLogManager.adoptUnsyncedCreates(userId);
+    if (adopted > 0) debugPrint('PreviewSync: adopted $adopted unsynced creates');
     await _repairOrphanEdits(remotes, userId);
     final requeued = await OpLogManager.requeueMissingServerIds(userId);
     if (requeued > 0) {
@@ -234,6 +236,9 @@ class PreviewSync {
       }
     } finally {
       await progress.cancel();
+      for (final line in OpLogManager.debugPending(userId)) {
+        debugPrint('PreviewSync: $line');
+      }
     }
   }
 

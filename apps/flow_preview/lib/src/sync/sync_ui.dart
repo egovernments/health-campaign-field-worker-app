@@ -124,7 +124,7 @@ Future<int> runIdDownload(BuildContext context) async {
       valueListenable: progress,
       builder: (ctx, text, _) => DigitSyncDialogContent(
         type: DialogType.inProgress,
-        label: '${_t(context, 'BENEFICIARY_ID_DOWNLOAD_IN_PROGRESS')}\n$text',
+        label: '${_t(context, 'DOWNLOAD_BENEFICIARY_IDS')}\n$text',
       ),
     ),
   ));
@@ -144,8 +144,8 @@ Future<int> runIdDownload(BuildContext context) async {
       type: error == null ? DialogType.complete : DialogType.failed,
       barrierDismissible: true,
       label: error == null
-          ? '${_t(context, 'BENEFICIARY_ID_DOWNLOAD_COMPLETED')}: $count'
-          : '${_t(context, 'BENEFICIARY_ID_DOWNLOAD_FAILED')}\n$error',
+          ? '${_t(context, 'TOTAL_BENEFICIARY_IDS')}: $count'
+          : '${_t(context, 'FAILED_BENEFICIARY_IDS')}\n$error',
       primaryAction: DigitDialogActions(
         label: _t(context, 'SYNC_DIALOG_CLOSE_BUTTON_LABEL'),
         action: (ctx) => Navigator.pop(ctx),
