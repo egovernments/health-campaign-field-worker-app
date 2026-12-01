@@ -24,6 +24,8 @@ dependencies:
   digit_ui_components: ^0.3.2
   dio: ^5.4.3+1
   flutter_bloc: ^8.1.5
+  # The app's download animation on the beneficiary ID screen.
+  lottie: any
   # The app's custom form components (resourceCard, stock, referral).
   hcm_custom_widgets:
     path: ../../packages/hcm_custom_widgets
@@ -82,3 +84,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/examples/
+    - assets/animated_json/

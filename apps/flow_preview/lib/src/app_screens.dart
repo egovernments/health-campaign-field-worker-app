@@ -40,11 +40,11 @@ void _toast(BuildContext context, String message, {bool error = true}) {
 
 /// Header like the app's BackNavigationHelpHeaderWidget: back on the left,
 /// logout on the right.
-class _AppHeader extends StatelessWidget {
+class PreviewAppHeader extends StatelessWidget {
   final bool showBack;
   final bool showLogout;
 
-  const _AppHeader({this.showBack = false, this.showLogout = true});
+  const PreviewAppHeader({this.showBack = false, this.showLogout = true});
 
   @override
   Widget build(BuildContext context) {
@@ -290,7 +290,7 @@ class _AppProjectsPageState extends State<AppProjectsPage> {
         header: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _AppHeader(),
+            const PreviewAppHeader(),
             Padding(
               padding: const EdgeInsets.all(spacer4),
               child: Text(
@@ -423,7 +423,7 @@ class AppHomePage extends StatelessWidget {
             height: MediaQuery.of(context).size.height,
             child: ScrollableContent(
               header: Column(children: [
-                const _AppHeader(),
+                const PreviewAppHeader(),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                       horizontal: spacer4, vertical: spacer2),
@@ -460,7 +460,8 @@ class AppHomePage extends StatelessWidget {
                           return _HomeItemCard(
                             icon: Icons.account_box,
                             label: _t(context, 'HOME_BENEFICIARY_ID_LABEL'),
-                            onPressed: () => runIdDownload(context),
+                            onPressed: () => context.router
+                                .push(const AppBeneficiaryIdRoute()),
                           );
                         }
                         if (i == configs.length) {
@@ -723,7 +724,7 @@ class _AppBoundaryPageState extends State<AppBoundaryPage> {
     final levels = _levels;
     return Scaffold(
       body: ScrollableContent(
-        header: const _AppHeader(),
+        header: const PreviewAppHeader(),
         footer: DigitCard(
           margin: const EdgeInsets.only(top: spacer2),
           children: [
@@ -831,7 +832,7 @@ class AppCurrentBoundaryPage extends StatelessWidget {
         // Layout copied from the app's pages/current_boundary.dart.
         return Scaffold(
           body: ScrollableContent(
-            header: const _AppHeader(showBack: true, showLogout: false),
+            header: const PreviewAppHeader(showBack: true, showLogout: false),
             children: [
               Padding(
                 padding: const EdgeInsets.only(

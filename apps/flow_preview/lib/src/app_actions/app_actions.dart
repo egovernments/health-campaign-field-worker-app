@@ -13,6 +13,7 @@
 //   from a server is not part of the preview.
 import 'package:digit_data_model/data/repositories/package_repository/local/unique_id_pool.dart';
 import 'package:digit_data_model/data/repositories/package_repository/oplog/oplog.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:digit_data_model/data_model.dart';
 import 'package:digit_data_model/models/entities/id_status.dart';
 import 'package:digit_flow_builder/action_handler/action_config.dart';
@@ -27,8 +28,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:isar/isar.dart';
 
 import '../digit_account.dart';
+import '../router.dart';
 import '../session.dart';
-import '../sync/sync_ui.dart';
 import 'eligibility_navigation_executor.dart';
 
 /// Registers the stand-ins. Call once at start-up.
@@ -241,7 +242,8 @@ class _IdDownloadExecutor extends ActionExecutor {
               'the sample session uses invented IDs.')));
       return contextData;
     }
-    await runIdDownload(context);
+    // As the app: open the beneficiary ID screen, then refresh the count.
+    await context.router.push(const AppBeneficiaryIdRoute());
     if (!context.mounted) return contextData;
     return _LoadUniqueIdPoolExecutor().execute(action, context, contextData);
   }

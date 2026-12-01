@@ -451,4 +451,43 @@ class PreviewSync {
           'server, ${group.value.length - ids.length} to create');
     }
   }
+
+  static (int, int)? _idConfig;
+
+  /// MDMS HCM.BENEFICIARY_ID_CONFIG: (minimum count, batch size), as the
+  /// app's AppConfiguration.beneficiaryIdConfig. Defaults (0, 10).
+  static Future<(int, int)> beneficiaryIdConfig(DigitAccount account) async {
+    final cached = _idConfig;
+    if (cached != null) return cached;
+    try {
+      final res = await account.api().post<dynamic>(
+        '/egov-mdms-service/v1/_search',
+        data: {
+          'MdmsCriteria': {
+            'tenantId': account.tenantId,
+            'moduleDetails': [
+              {
+                'moduleName': 'HCM',
+                'masterDetails': [
+                  {'name': 'BENEFICIARY_ID_CONFIG'}
+                ],
+              }
+            ],
+          },
+        },
+      );
+      final list =
+          res.data?['MdmsRes']?['HCM']?['BENEFICIARY_ID_CONFIG'] as List?;
+      final first = list?.firstOrNull as Map?;
+      if (first != null) {
+        return _idConfig = (
+          (first['MIN_COUNT'] as num?)?.toInt() ?? 0,
+          (first['BATCH_SIZE'] as num?)?.toInt() ?? 10,
+        );
+      }
+    } catch (e) {
+      debugPrint('PreviewSync: no BENEFICIARY_ID_CONFIG: $e');
+    }
+    return (0, 10);
+  }
 }

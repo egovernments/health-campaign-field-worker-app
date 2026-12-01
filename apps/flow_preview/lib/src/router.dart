@@ -10,6 +10,7 @@ import 'app_screens.dart';
 import 'embed/embed.dart';
 import 'home_page.dart';
 import 'language_page.dart';
+import 'sync/beneficiary_id_page.dart';
 
 /// Router for the preview: the home page plus the same package route modules
 /// the field worker app mounts (apps/health_campaign_field_worker_app/lib/
@@ -61,6 +62,10 @@ class PreviewRouter extends RootStackRouter {
           routeData: routeData,
           child: const AppHomePage(),
         ),
+    AppBeneficiaryIdRoute.name: (routeData) => AutoRoutePage<dynamic>(
+          routeData: routeData,
+          child: const BeneficiaryIdPage(),
+        ),
     PreviewHomeRoute.name: (routeData) => AutoRoutePage<dynamic>(
           routeData: routeData,
           child: const PreviewHomePage(),
@@ -83,6 +88,8 @@ class PreviewRouter extends RootStackRouter {
     AutoRoute(page: AppBoundaryRoute.page, path: '/boundary'),
     AutoRoute(page: AppHomeRoute.page, path: '/home'),
     AutoRoute(page: AppCurrentBoundaryRoute.page, path: '/current-boundary'),
+    // The app's beneficiary ID download screen.
+    AutoRoute(page: AppBeneficiaryIdRoute.page, path: '/beneficiary-ids'),
     // Developer page: paste, examples, ?config= links.
     AutoRoute(page: PreviewHomeRoute.page, path: '/tools'),
     AutoRoute(page: FlowBuilderHomeRoute.page, path: '/flow'),
@@ -146,5 +153,11 @@ class AppCurrentBoundaryRoute extends PageRouteInfo<void> {
 class EmbedRoute extends PageRouteInfo<void> {
   const EmbedRoute() : super(EmbedRoute.name);
   static const String name = 'EmbedRoute';
+  static const PageInfo<void> page = PageInfo<void>(name);
+}
+
+class AppBeneficiaryIdRoute extends PageRouteInfo<void> {
+  const AppBeneficiaryIdRoute() : super(AppBeneficiaryIdRoute.name);
+  static const String name = 'AppBeneficiaryIdRoute';
   static const PageInfo<void> page = PageInfo<void>(name);
 }
