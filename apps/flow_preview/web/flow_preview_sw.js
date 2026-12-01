@@ -14,7 +14,7 @@
 //
 // Records, the oplog and the session are in IndexedDB (SQLite), not here.
 
-const CACHE = 'flow-preview-v1';
+const CACHE = 'flow-preview-v2';
 
 const CORE = [
   './',
@@ -24,6 +24,11 @@ const CORE = [
   'main.dart.js',
   'manifest.json',
   'favicon.png',
+  'icons/Icon-192.png',
+  'icons/Icon-512.png',
+  'icons/Icon-maskable-192.png',
+  'icons/Icon-maskable-512.png',
+  'icons/apple-touch-icon.png',
   'sqlite3.wasm',
   'canvaskit/canvaskit.js',
   'canvaskit/canvaskit.wasm',

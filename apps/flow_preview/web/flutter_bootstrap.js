@@ -12,6 +12,12 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// Installable app (PWA): keep the browser's install prompt, which it only
+// offers when the manifest and service worker qualify.
+window.addEventListener('beforeinstallprompt', (e) => {
+  window.flowPreviewInstallPrompt = e;
+});
+
 // CanvasKit from this build (copied in by --no-web-resources-cdn), resolved
 // against <base href>, instead of www.gstatic.com.
 _flutter.loader.load({

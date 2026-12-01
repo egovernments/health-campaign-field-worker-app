@@ -158,7 +158,7 @@ class _FlowPreviewAppState extends State<FlowPreviewApp> {
           child: ValueListenableBuilder<List<PreviewMessage>>(
             valueListenable: _messages,
             builder: (context, messages, _) => MaterialApp.router(
-              title: 'HCM flow preview',
+              title: 'HCM Field Worker',
               debugShowCheckedModeBanner: false,
               theme: DigitExtendedTheme.instance.getLightTheme(),
               locale: previewLocale,

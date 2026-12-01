@@ -1,23 +1,28 @@
 {
-    "name": "flow_preview",
-    "short_name": "flow_preview",
-    "start_url": ".",
+    "id": "./",
+    "name": "HCM Field Worker",
+    "short_name": "HCM",
+    "description": "The HCM field worker app in the browser: sign in, register and deliver, offline too, and sync when back online.",
+    "start_url": "./",
+    "scope": "./",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Browser preview for HCM flow-builder configs",
-    "orientation": "portrait-primary",
+    "orientation": "portrait",
+    "background_color": "#FFFFFF",
+    "theme_color": "#0B4B66",
+    "categories": ["health", "productivity"],
     "prefer_related_applications": false,
     "icons": [
         {
             "src": "icons/Icon-192.png",
             "sizes": "192x192",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "icons/Icon-512.png",
             "sizes": "512x512",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
             "src": "icons/Icon-maskable-192.png",
