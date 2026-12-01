@@ -37,8 +37,8 @@ void registerAppActions() {
       'UPDATE_IDENTIFIER_STATUS', _UpdateIdentifierStatusExecutor());
   registry.register(
       'CHECK_ELIGIBILITY_AND_NAVIGATE', EligibilityNavigationExecutor());
-  registry.register('UPDATE_STOCK_BALANCE',
-      _NoteExecutor('UPDATE_STOCK_BALANCE', null));
+  registry.register(
+      'UPDATE_STOCK_BALANCE', _NoteExecutor('UPDATE_STOCK_BALANCE', null));
   registry.register(
       'NAVIGATE_TO_BENEFICIARY_ID_DOWN_SYNC',
       _NoteExecutor('NAVIGATE_TO_BENEFICIARY_ID_DOWN_SYNC',
@@ -58,16 +58,29 @@ Future<void> seedUniqueIdPool(
   String prefix = 'PREVIEW',
 }) async {
   final repo = _idPoolRepository(sql);
-  final existing = await repo.search(UniqueIdPoolSearchModel(userUuid: userUuid));
-  if (existing.isNotEmpty) return;
+  final existing =
+      await repo.search(UniqueIdPoolSearchModel(userUuid: userUuid));
+  // The database persists in the browser, so IDs get used up across
+  // sessions: top the pool up when fewer than half are left.
+  final unassigned =
+      existing.where((e) => e.status == IdStatus.unAssigned.toValue()).length;
+  if (unassigned >= previewIdPoolSize ~/ 2) return;
+  final start = existing.length;
+  final userTag = userUuid
+      .replaceAll('-', '')
+      .toUpperCase()
+      .padRight(6, '0')
+      .substring(0, 6);
   final now = DateTime.now().millisecondsSinceEpoch;
   // bulkCreate, not create: the repository's create always writes an op log
   // entry (it calls super.create without createOpLog), which needs Isar and
   // fails in the browser, leaving the pool empty and hiding "Add member".
   await repo.bulkCreate([
-    for (var i = 1; i <= previewIdPoolSize; i++)
+    for (var i = start + 1; i <= start + previewIdPoolSize; i++)
       UniqueIdPoolModel(
-        id: '$prefix-${i.toString().padLeft(6, '0')}',
+        // Per user: IDs are the table's key and the database is shared by
+        // everyone who signs in on this browser.
+        id: '$prefix-$userTag-${i.toString().padLeft(6, '0')}',
         status: IdStatus.unAssigned.toValue(),
         deviceUuid: 'preview-device',
         userUuid: userUuid,
@@ -160,8 +173,8 @@ class _UpdateIdentifierStatusExecutor extends ActionExecutor {
     BuildContext context,
     Map<String, dynamic> contextData,
   ) async {
-    final identifierType =
-        action.properties['identifierType'] as String? ?? 'UNIQUE_BENEFICIARY_ID';
+    final identifierType = action.properties['identifierType'] as String? ??
+        'UNIQUE_BENEFICIARY_ID';
     final entities = contextData['entities'];
     if (entities is! List) return contextData;
     final ids = [

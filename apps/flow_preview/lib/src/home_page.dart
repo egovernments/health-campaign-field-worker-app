@@ -241,7 +241,7 @@ class _PreviewHomePageState extends State<PreviewHomePage> {
                 'Paste a flow config, pick an example, or open this page with '
                 '?config=<link to a JSON file>. The preview runs the real flow '
                 'builder and forms engine with invented sample data. Nothing '
-                'leaves your browser and nothing is saved after you close the page.',
+                'leaves your browser; records are kept in this browser only.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 12),

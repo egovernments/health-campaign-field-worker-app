@@ -41,7 +41,7 @@ Future<void> showRecordsPanel(BuildContext context) async {
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Saved records (this page session)'),
+      title: const Text('Saved records (this browser)'),
       content: SizedBox(
         width: 720,
         child: result.isEmpty
