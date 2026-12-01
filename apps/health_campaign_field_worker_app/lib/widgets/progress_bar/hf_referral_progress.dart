@@ -7,7 +7,7 @@ import 'package:digit_ui_components/widgets/molecules/digit_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../utils/utils.dart';
-import '../progress_indicator/progress_indicator.dart';
+import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 
 class HFReferralProgressBar extends StatefulWidget {
   final String label;

@@ -23,6 +23,9 @@ import 'localization.dart';
 import 'messages_loader.dart';
 import 'router.dart';
 import 'sync/sync_ui.dart';
+import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
+import 'package:digit_flow_builder/utils/utils.dart';
+import 'session.dart';
 
 const _previewVersion = 'preview';
 
@@ -442,6 +445,13 @@ class AppHomePage extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2)),
                   ]),
                 ),
+                // As the app's home: "My progress" for distributors and
+                // registrars (today's served beneficiaries vs the target).
+                if (account.signedIn &&
+                    account.project != null &&
+                    account.roles.any((r) =>
+                        r['code'] == 'DISTRIBUTOR' || r['code'] == 'REGISTRAR'))
+                  _HomeProgress(key: ValueKey(account.project!.id)),
               ]),
               footer: const Padding(
                 padding: EdgeInsets.only(bottom: spacer2),
@@ -909,6 +919,34 @@ class AppCurrentBoundaryPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+
+/// The app's BeneficiaryProgressBar on home, with the signed-in project
+/// applied to the flow builder first (the bar reads it from there).
+class _HomeProgress extends StatelessWidget {
+  const _HomeProgress({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final account = context.read<DigitAccount>();
+    final project = account.project!;
+    if (FlowBuilderSingleton().selectedProject?.id != project.id ||
+        FlowBuilderSingleton().loggedInUserUuid != account.userUuid) {
+      applySignedInSession(
+        tenantId: account.tenantId ?? PreviewSession.tenantId,
+        userUuid: account.userUuid!,
+        user: account.user,
+        roles: account.roles,
+        project: project,
+        boundary: account.boundary,
+      );
+    }
+    return BeneficiaryProgressBar(
+      label: _t(context, 'HOME_MY_PROGRESS'),
+      prefixLabel: _t(context, 'PROGRESS_INDICATOR_PREFIX_LABEL'),
     );
   }
 }

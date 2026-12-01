@@ -48,7 +48,7 @@ import '../data/local_store/no_sql/schema/app_configuration.dart';
 import '../data/local_store/no_sql/schema/localization.dart';
 import '../data/local_store/secure_store/secure_store.dart';
 import '../router/app_router.dart';
-import '../widgets/progress_indicator/progress_indicator.dart';
+import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 import 'constants.dart';
 import 'environment_config.dart';
 import 'extensions/extensions.dart';

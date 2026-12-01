@@ -12,7 +12,7 @@ import '../../router/app_router.dart';
 import '../../utils/i18_key_constants.dart' as i18;
 import '../../utils/utils.dart';
 import '../../widgets/localized.dart';
-import '../../widgets/progress_indicator/progress_indicator.dart';
+import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 
 @RoutePage()
 class DataTransferPage extends LocalizedStatefulWidget {

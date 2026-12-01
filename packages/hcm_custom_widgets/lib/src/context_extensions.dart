@@ -38,6 +38,16 @@ extension HcmWidgetContext on BuildContext {
       FlowBuilderSingleton().selectedProject?.additionalDetails?.projectType ??
       FlowBuilderSingleton().projectType;
 
+  String get projectId => selectedProject.id;
+
+  /// The project type's beneficiary type (as the app's context.beneficiaryType).
+  BeneficiaryType get beneficiaryType {
+    final type = selectedProjectType?.beneficiaryType ??
+        FlowBuilderSingleton().beneficiaryType;
+    if (type == null) throw StateError('No beneficiary type is selected');
+    return type;
+  }
+
   /// "01", "02", ... one per cycle of the project type.
   List<String> get cycles {
     final count = selectedProjectType?.cycles?.length ?? 0;
