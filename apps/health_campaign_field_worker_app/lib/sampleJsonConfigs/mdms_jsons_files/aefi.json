@@ -660,7 +660,6 @@
                 "conditions": {
                   "localDataSource": {
                     "select": [
-                      "projectResource",
                       "productVariant"
                     ],
                     "filters": [

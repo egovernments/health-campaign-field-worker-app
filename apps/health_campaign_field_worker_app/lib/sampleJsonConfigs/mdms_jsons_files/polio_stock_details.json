@@ -187,7 +187,24 @@
             {
               "actionType": "NAVIGATION",
               "properties": {
-                "data": [],
+                "data": [
+                  {
+                    "key": "isTransitPostVaccinator",
+                    "value": "{{fn:hasRole('TRANSIT_POST_VACCINATOR')}}"
+                  },
+                  {
+                    "key": "isCommunityCreator",
+                    "value": "{{fn:hasRole('COMMUNITY_CREATOR')}}"
+                  },
+                  {
+                    "key": "isCdd",
+                    "value": "{{fn:hasRole('DISTRIBUTOR')}}"
+                  },
+                  {
+                    "key": "isWareHouseManager",
+                    "value": "{{fn:hasRole('WAREHOUSE_MANAGER')}}"
+                  }
+                ],
                 "name": "aefiFormsAndKits",
                 "type": "FORM"
               }
@@ -758,11 +775,15 @@
     {
       "name": "aefiFormsAndKits",
       "order": 6,
+      "category": "AEFI_REPORTING",
       "pages": [
         {
           "page": "aefiStockLocation",
+          "flow": "aefiFormsAndKits",
+          "module": "STOCK",
           "type": "object",
           "label": "AEFI_STOCK_LOCATION_HEADING",
+          "heading": "AEFI_STOCK_LOCATION_HEADING",
           "order": 1,
           "properties": [
             {
@@ -845,8 +866,7 @@
                   "displayKey": [
                     "name"
                   ],
-                  "resultModel": "facility",
-                  "labelControl": "locationNameLabel"
+                  "resultModel": "facility"
                 }
               },
               "validations": [
@@ -861,19 +881,6 @@
             },
             {
               "type": "string",
-              "label": "AEFI_LOCATION_NAME_LABEL",
-              "order": 4,
-              "value": "",
-              "format": "text",
-              "hidden": true,
-              "readOnly": true,
-              "fieldName": "locationNameLabel",
-              "mandatory": false,
-              "validations": [],
-              "includeInForm": true
-            },
-            {
-              "type": "string",
               "label": "AEFI_STOCK_RECORDED_BY_LABEL",
               "order": 5,
               "value": "",
@@ -881,7 +888,13 @@
               "required": false,
               "fieldName": "recordedBy",
               "mandatory": false,
-              "validations": []
+              "validations": [],
+              "autoFillCondition": [
+                {
+                  "value": "{{loggedInUserName}}",
+                  "expression": "navigation.isCdd==true || navigation.isTransitPostVaccinator==true || navigation.isCommunityCreator==true || navigation.isWareHouseManager==true"
+                }
+              ]
             }
           ],
           "actionLabel": "AEFI_NEXT",
@@ -889,8 +902,11 @@
         },
         {
           "page": "aefiFormsAndKitsDetails",
+          "flow": "aefiFormsAndKits",
+          "module": "STOCK",
           "type": "object",
           "label": "AEFI_STOCK_RECORD_FORMS_KITS_HEADING",
+          "heading": "AEFI_STOCK_RECORD_FORMS_KITS_HEADING",
           "order": 2,
           "conditions": {
             "showDividers": true,
@@ -1237,32 +1253,59 @@
           "primaryAction": {
             "type": "template",
             "label": "AEFI_STOCK_RECORD_AGAIN",
+            "format": "button",
             "onAction": [
               {
                 "actionType": "NAVIGATION",
                 "properties": {
-                  "data": [],
+                  "data": [
+                    {
+                      "key": "isTransitPostVaccinator",
+                      "value": "{{fn:hasRole('TRANSIT_POST_VACCINATOR')}}"
+                    },
+                    {
+                      "key": "isCommunityCreator",
+                      "value": "{{fn:hasRole('COMMUNITY_CREATOR')}}"
+                    },
+                    {
+                      "key": "isCdd",
+                      "value": "{{fn:hasRole('DISTRIBUTOR')}}"
+                    },
+                    {
+                      "key": "isWareHouseManager",
+                      "value": "{{fn:hasRole('WAREHOUSE_MANAGER')}}"
+                    }
+                  ],
                   "name": "aefiFormsAndKits",
                   "type": "FORM"
                 }
               }
             ],
-            "fieldName": "recordAgainButton"
+            "fieldName": "recordAgainButton",
+            "properties": {
+              "type": "primary"
+            }
           },
           "secondaryAction": {
             "type": "template",
-            "label": "POLIO_STOCK_BACK_TO_HOME",
+            "label": "POLIO_STOCK_BACK_TO_MENU",
+            "format": "button",
             "onAction": [
               {
                 "actionType": "BACK_NAVIGATION",
                 "properties": {
-                  "name": "HOME",
-                  "type": "HOME"
+                  "name": "vialDetailsMenu",
+                  "type": "TEMPLATE"
                 }
               }
             ],
-            "fieldName": "backToHomeButton"
-          }
+            "fieldName": "backToMenuButton",
+            "properties": {
+              "type": "secondary"
+            }
+          },
+          "primaryActionLabel": "AEFI_STOCK_RECORD_AGAIN",
+          "secondaryActionLabel": "POLIO_STOCK_BACK_TO_MENU"
         }
       ],
       "name": "aefiFormsAndKitsSuccess",
@@ -1270,9 +1313,14 @@
       "footer": [],
       "header": [],
       "heading": "",
+      "category": "AEFI_REPORTING",
+      "navigateTo": null,
       "screenType": "TEMPLATE",
       "description": "",
-      "initActions": []
+      "initActions": [],
+      "submitCondition": null,
+      "preventScreenCapture": false,
+      "isSuccessorErrorScreen": true
     }
   ],
   "order": 4,

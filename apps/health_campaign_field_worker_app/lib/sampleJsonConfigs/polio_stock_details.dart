@@ -49,7 +49,23 @@ final dynamic samplePolioStockDetailsFlows = {
             {
               "actionType": "NAVIGATION",
               "properties": {
-                "data": [],
+                // Role flags for the recordedBy autoFillCondition, as in the
+                // AEFI flow's referredBy.
+                "data": [
+                  {
+                    "key": "isTransitPostVaccinator",
+                    "value": "{{fn:hasRole('TRANSIT_POST_VACCINATOR')}}"
+                  },
+                  {
+                    "key": "isCommunityCreator",
+                    "value": "{{fn:hasRole('COMMUNITY_CREATOR')}}"
+                  },
+                  {"key": "isCdd", "value": "{{fn:hasRole('DISTRIBUTOR')}}"},
+                  {
+                    "key": "isWareHouseManager",
+                    "value": "{{fn:hasRole('WAREHOUSE_MANAGER')}}"
+                  }
+                ],
                 "name": "aefiFormsAndKits",
                 "type": "FORM"
               }
@@ -666,11 +682,16 @@ final dynamic samplePolioStockDetailsFlows = {
     {
       "name": "aefiFormsAndKits",
       "order": 6,
+      // Groups the AEFI flows apart from the vial flows in the workbench.
+      "category": "AEFI_REPORTING",
       "pages": [
         {
           "page": "aefiStockLocation",
+          "flow": "aefiFormsAndKits",
+          "module": "STOCK",
           "type": "object",
           "label": "AEFI_STOCK_LOCATION_HEADING",
+          "heading": "AEFI_STOCK_LOCATION_HEADING",
           "order": 1,
           "description": "AEFI_STOCK_LOCATION_DESCRIPTION",
           "actionLabel": "AEFI_NEXT",
@@ -764,24 +785,9 @@ final dynamic samplePolioStockDetailsFlows = {
                     }
                   ],
                   "displayKey": ["name"],
-                  "valueKey": "clientReferenceId",
-                  "labelControl": "locationNameLabel"
+                  "valueKey": "clientReferenceId"
                 }
               }
-            },
-            {
-              // Site name written by the dropdown.
-              "type": "string",
-              "label": "AEFI_LOCATION_NAME_LABEL",
-              "order": 4,
-              "value": "",
-              "format": "text",
-              "hidden": true,
-              "readOnly": true,
-              "fieldName": "locationNameLabel",
-              "mandatory": false,
-              "validations": [],
-              "includeInForm": true
             },
             {
               "type": "string",
@@ -792,14 +798,25 @@ final dynamic samplePolioStockDetailsFlows = {
               "required": false,
               "fieldName": "recordedBy",
               "mandatory": false,
-              "validations": []
+              "validations": [],
+              "autoFillCondition": [
+                {
+                  "value": "{{loggedInUserName}}",
+                  // CDD, Transit Post vaccinator, community creator or warehouse manager.
+                  "expression":
+                      "navigation.isCdd==true || navigation.isTransitPostVaccinator==true || navigation.isCommunityCreator==true || navigation.isWareHouseManager==true"
+                }
+              ]
             }
           ]
         },
         {
           "page": "aefiFormsAndKitsDetails",
+          "flow": "aefiFormsAndKits",
+          "module": "STOCK",
           "type": "object",
           "label": "AEFI_STOCK_RECORD_FORMS_KITS_HEADING",
+          "heading": "AEFI_STOCK_RECORD_FORMS_KITS_HEADING",
           "order": 2,
           "description": "AEFI_STOCK_RECORD_FORMS_KITS_DESCRIPTION",
           "actionLabel": "AEFI_SUBMIT",
@@ -1104,29 +1121,52 @@ final dynamic samplePolioStockDetailsFlows = {
           "primaryAction": {
             "type": "template",
             "label": "AEFI_STOCK_RECORD_AGAIN",
+            "format": "button",
             "onAction": [
               {
                 "actionType": "NAVIGATION",
                 "properties": {
-                  "data": [],
+                  "data": [
+                    {
+                      "key": "isTransitPostVaccinator",
+                      "value": "{{fn:hasRole('TRANSIT_POST_VACCINATOR')}}"
+                    },
+                    {
+                      "key": "isCommunityCreator",
+                      "value": "{{fn:hasRole('COMMUNITY_CREATOR')}}"
+                    },
+                    {"key": "isCdd", "value": "{{fn:hasRole('DISTRIBUTOR')}}"},
+                    {
+                      "key": "isWareHouseManager",
+                      "value": "{{fn:hasRole('WAREHOUSE_MANAGER')}}"
+                    }
+                  ],
                   "name": "aefiFormsAndKits",
                   "type": "FORM"
                 }
               }
             ],
-            "fieldName": "recordAgainButton"
+            "fieldName": "recordAgainButton",
+            "properties": {"type": "primary"}
           },
+          // Back to the Stock Details menu still on the stack; going "home"
+          // would land on the village picker the module was opened from.
           "secondaryAction": {
             "type": "template",
-            "label": "POLIO_STOCK_BACK_TO_HOME",
+            "label": "POLIO_STOCK_BACK_TO_MENU",
+            "format": "button",
             "onAction": [
               {
                 "actionType": "BACK_NAVIGATION",
-                "properties": {"name": "HOME", "type": "HOME"}
+                "properties": {"name": "vialDetailsMenu", "type": "TEMPLATE"}
               }
             ],
-            "fieldName": "backToHomeButton"
-          }
+            "fieldName": "backToMenuButton",
+            "properties": {"type": "secondary"}
+          },
+          // The workbench reads these labels to show the two buttons.
+          "primaryActionLabel": "AEFI_STOCK_RECORD_AGAIN",
+          "secondaryActionLabel": "POLIO_STOCK_BACK_TO_MENU"
         }
       ],
       "name": "aefiFormsAndKitsSuccess",
@@ -1134,9 +1174,14 @@ final dynamic samplePolioStockDetailsFlows = {
       "footer": [],
       "header": [],
       "heading": "",
+      "category": "AEFI_REPORTING",
+      "navigateTo": null,
       "screenType": "TEMPLATE",
       "description": "",
-      "initActions": []
+      "initActions": [],
+      "submitCondition": null,
+      "preventScreenCapture": false,
+      "isSuccessorErrorScreen": true
     }
   ]
 };

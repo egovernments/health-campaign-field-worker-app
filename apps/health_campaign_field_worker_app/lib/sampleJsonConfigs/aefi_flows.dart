@@ -672,7 +672,7 @@ final dynamic sampleAefiFlows = {
               // resources (same join as the stock screens).
               "conditions": {
                 "localDataSource": {
-                  "select": ["projectResource", "productVariant"],
+                  "select": ["productVariant"],
                   "primary": "projectResource",
                   "resultModel": "productVariant",
                   "filters": [
