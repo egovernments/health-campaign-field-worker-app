@@ -20,6 +20,7 @@ import 'src/repositories.dart';
 import 'src/router.dart';
 import 'src/messages_loader.dart';
 import 'src/session.dart';
+import 'src/sync/oplog_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +34,14 @@ Future<void> main() async {
   // The app's custom form components, from the shared package.
   registerHcmCustomComponents();
   final sql = LocalSqlDataStore();
+  // The oplog (what sync will upload) is kept in the same database, so it
+  // survives reloads like the records do.
+  try {
+    OpLogManager.webStore = SqlOpLogStore(sql);
+    await OpLogManager.loadWebEntries();
+  } catch (e) {
+    debugPrint('Preview: could not load the oplog: $e');
+  }
   try {
     await seedUniqueIdPool(sql);
   } catch (e) {

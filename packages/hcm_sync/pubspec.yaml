@@ -1,0 +1,21 @@
+name: hcm_sync
+description: Sync mappers shared by the HCM field worker app and the browser flow preview (oplog entity mapper, sync-service mapper, complaints sync registry).
+version: 0.0.1
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.4.3 <4.0.0'
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  collection: ^1.18.0
+  digit_data_model: ^1.5.0
+  digit_flow_builder: ^0.2.0
+  digit_ui_components: ^0.3.2
+  survey_form: ^1.0.5
+  sync_service: ^1.0.6
+
+dev_dependencies:
+  flutter_lints: ^4.0.0

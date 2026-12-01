@@ -6,11 +6,42 @@ import 'package:isar/isar.dart';
 
 import '../../../data_model.dart';
 import '../../../utils/app_exception.dart';
+import 'oplog_web_store.dart';
 
 abstract class OpLogManager<T extends EntityModel> {
   final Isar isar;
 
   const OpLogManager(this.isar);
+
+  /// Browser-only persistence (see oplog_web.dart); unused here.
+  static OpLogWebStore? webStore;
+
+  /// Browser-only (see oplog_web.dart); the native oplog is already in Isar.
+  static Future<void> loadWebEntries() async {}
+
+  /// Browser-only (see oplog_web.dart).
+  static List<OpLog> get webEntries => const [];
+
+  /// Browser-only (see oplog_web.dart).
+  static Future<void> clearWebEntries() async {}
+
+  /// Entries by [createdBy] not yet synced up (SyncBloc's pending count).
+  /// Here, next to the Isar queries, so callers stay platform-neutral.
+  static Future<List<OpLog>> notSyncedUp(Isar isar, String createdBy) =>
+      isar.opLogs
+          .filter()
+          .createdByEqualTo(createdBy)
+          .syncedUpEqualTo(false)
+          .findAll();
+
+  /// Entries by [createdBy] synced up but not yet synced down.
+  static Future<List<OpLog>> syncedUpNotDown(Isar isar, String createdBy) =>
+      isar.opLogs
+          .filter()
+          .createdByEqualTo(createdBy)
+          .syncedUpEqualTo(true)
+          .syncedDownEqualTo(false)
+          .findAll();
 
   Future<List<OpLogEntry<T>>> getPendingUpSync(
     DataModelType type, {

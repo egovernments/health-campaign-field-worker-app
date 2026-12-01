@@ -22,6 +22,7 @@ import 'launcher.dart';
 import 'localization.dart';
 import 'messages_loader.dart';
 import 'router.dart';
+import 'sync/sync_ui.dart';
 
 const _previewVersion = 'preview';
 
@@ -453,6 +454,22 @@ class AppHomePage extends StatelessWidget {
                   sliver: SliverGrid(
                     delegate: SliverChildBuilderDelegate(
                       (context, i) {
+                        // Last tiles: beneficiary download and Sync data,
+                        // as on the app's home.
+                        if (i == configs.length + 1) {
+                          return _HomeItemCard(
+                            icon: Icons.download,
+                            label: _t(context, 'DOWNLOAD_BENEFICIARY_DATA'),
+                            onPressed: () => runBeneficiaryDownload(context),
+                          );
+                        }
+                        if (i == configs.length) {
+                          return _HomeItemCard(
+                            icon: Icons.sync_alt,
+                            label: _t(context, 'HOME_SYNC_DATA_LABEL'),
+                            onPressed: () => runManualSync(context),
+                          );
+                        }
                         final c = configs[i];
                         final name = (c['name'] ?? '').toString();
                         final tile = _moduleTiles[name.toUpperCase()] ??
@@ -468,7 +485,7 @@ class AppHomePage extends StatelessWidget {
                           onPressed: () => _open(context, c),
                         );
                       },
-                      childCount: configs.length,
+                      childCount: configs.length + (account.signedIn ? 2 : 0),
                     ),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount:
@@ -481,6 +498,7 @@ class AppHomePage extends StatelessWidget {
                 ),
               ],
               children: [
+                if (account.signedIn) const PendingSyncCard(),
                 if (account.configsError != null)
                   Padding(
                     padding: const EdgeInsets.all(spacer4),

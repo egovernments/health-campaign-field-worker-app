@@ -11,7 +11,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:survey_form/models/entities/service.dart';
 import 'package:sync_service/data/repositories/sync/remote_type.dart';
 
-import '../../data/sync_service_mapper.dart';
+import 'package:hcm_sync/hcm_sync.dart';
+import '../../utils/environment_config.dart';
 import '../../models/downsync/downsync.dart';
 import '../../models/entities/peer_to_peer/message_types.dart';
 import '../../models/entities/peer_to_peer/peer_to_peer_message.dart';
@@ -238,7 +239,7 @@ class PeerToPeerBloc extends Bloc<PeerToPeerEvent, PeerToPeerState> {
                 ],
               );
 
-              SyncServiceMapper()
+              SyncServiceMapper(tenantId: envConfig.variables.tenantId)
                   .createDbRecords(local, entityList, entityType);
             }
           }

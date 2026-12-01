@@ -47,14 +47,12 @@ import 'package:transit_post/data/repositories/remote/user_action.dart';
 import 'package:transit_post/utils/utils.dart';
 
 import '../data/local_store/no_sql/schema/app_configuration.dart';
-import '../data/local_store/no_sql/schema/entity_mapper.dart';
 import '../data/local_store/no_sql/schema/localization.dart';
 import '../data/local_store/no_sql/schema/project_types.dart';
 import '../data/local_store/no_sql/schema/row_versions.dart';
 import '../data/local_store/no_sql/schema/service_registry.dart';
 import '../data/repositories/remote/downsync.dart';
-import '../data/sync_registry.dart';
-import '../data/sync_service_mapper.dart';
+import 'package:hcm_sync/hcm_sync.dart';
 import '../firebase_options.dart';
 import 'environment_config.dart';
 import 'utils.dart';
@@ -429,7 +427,7 @@ class Constants {
     SyncServiceSingleton().setData(
       syncDownRetryCount: envConfig.variables.syncDownRetryCount,
       persistenceConfiguration: PersistenceConfiguration.offlineFirst,
-      entityMapper: SyncServiceMapper(),
+      entityMapper: SyncServiceMapper(tenantId: envConfig.variables.tenantId),
     );
     SyncServiceSingleton().setRegistries(SyncServiceRegistry());
     SyncServiceSingleton().registries?.registerSyncRegistries(

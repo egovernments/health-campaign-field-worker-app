@@ -13,9 +13,14 @@ import 'package:sync_service/data/repositories/sync/remote_type.dart';
 import 'package:sync_service/data/sync_entity_mapper_listener.dart';
 import 'package:sync_service/utils/utils.dart' as sync_utils;
 
-import '../utils/environment_config.dart';
 
 class SyncServiceMapper extends SyncEntityMapperListener {
+  /// Tenant for searches that need one (attendance logs). Defaults to the
+  /// flow builder's tenant.
+  final String? tenantId;
+
+  SyncServiceMapper({this.tenantId});
+
   @override
   FutureOr<void> writeToEntityDB(
     Map<String, dynamic> response,
@@ -652,7 +657,7 @@ class SyncServiceMapper extends SyncEntityMapperListener {
               .map((e) => e.clientReferenceId!)
               .whereNotNull()
               .toList(),
-          tenantId: envConfig.variables.tenantId,
+          tenantId: tenantId ?? FlowBuilderSingleton().tenantId,
         ));
 
         for (var element in operationGroupedEntity.value) {

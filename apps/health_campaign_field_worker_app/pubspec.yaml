@@ -72,6 +72,8 @@ dependencies:
     path: ../../packages/digit_face_verification
   hcm_custom_widgets:
     path: ../../packages/hcm_custom_widgets
+  hcm_sync:
+    path: ../../packages/hcm_sync
   audioplayers: ^5.2.1
   flutter_nearby_connections:
     git:

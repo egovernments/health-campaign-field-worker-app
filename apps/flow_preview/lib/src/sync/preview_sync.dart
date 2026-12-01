@@ -1,0 +1,298 @@
+// Manual sync for the preview, the same way the app syncs (utils/
+// background_service.dart and sync_service's SyncService): read the oplog,
+// sync down server ids for what was already uploaded, upload what is pending,
+// repeat until nothing is left. Remote repositories use the paths in the
+// server's HCM-SERVICE-REGISTRY, as the app does.
+import 'package:collection/collection.dart';
+import 'package:digit_data_model/data/repositories/package_repository/remote/household.dart';
+import 'package:digit_data_model/data/repositories/package_repository/remote/household_member.dart';
+import 'package:digit_data_model/data/repositories/package_repository/remote/hf_referral.dart';
+import 'package:digit_data_model/data/repositories/package_repository/remote/project_beneficiary.dart';
+import 'package:digit_data_model/data/repositories/package_repository/remote/referral.dart';
+import 'package:digit_data_model/data/repositories/package_repository/remote/side_effect.dart';
+import 'package:digit_data_model/data/repositories/package_repository/remote/stock.dart';
+import 'package:digit_data_model/data/repositories/package_repository/remote/stock_reconciliation.dart';
+import 'package:digit_data_model/data/repositories/package_repository/remote/task.dart';
+import 'package:digit_data_model/data/repositories/package_repository/remote/pgr_service.dart';
+import 'package:digit_data_model/data_model.dart';
+import 'package:digit_data_model/models/entities/hf_referral.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:hcm_sync/hcm_sync.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sync_service/sync_service_lib.dart';
+
+import '../digit_account.dart';
+import '../session.dart' show syncDownRetryCount;
+
+/// "ProjectFacility" -> "projectFacility", "un_register" -> "unRegister".
+String _camel(String s) {
+  final parts = s.split(RegExp(r'[_\s-]+')).where((p) => p.isNotEmpty);
+  final out = StringBuffer();
+  for (final (i, p) in parts.indexed) {
+    out.write(i == 0
+        ? p[0].toLowerCase() + p.substring(1)
+        : p[0].toUpperCase() + p.substring(1));
+  }
+  return out.toString();
+}
+
+class PreviewSync {
+  PreviewSync._();
+
+  static Map<DataModelType, Map<ApiOperation, String>>? _actionMap;
+  static bool _configured = false;
+
+  /// Same settings as the app (utils/constants.dart).
+  static void configure({String? tenantId}) {
+    SyncServiceSingleton().setData(
+      syncDownRetryCount: syncDownRetryCount,
+      persistenceConfiguration: PersistenceConfiguration.offlineFirst,
+      entityMapper: SyncServiceMapper(tenantId: tenantId),
+    );
+    if (!_configured) {
+      SyncServiceSingleton().setRegistries(SyncServiceRegistry());
+      SyncServiceSingleton().registries?.registerSyncRegistries(
+          {DataModelType.complaints: (remote) => CustomSyncRegistry(remote)});
+      _configured = true;
+    }
+  }
+
+  /// HCM-SERVICE-REGISTRY from MDMS, as an action map (app:
+  /// background_service.dart getActionMap).
+  static Future<Map<DataModelType, Map<ApiOperation, String>>> actionMap(
+      DigitAccount account) async {
+    final cached = _actionMap;
+    if (cached != null) return cached;
+    final res = await account.api().post<dynamic>(
+      '/egov-mdms-service/v1/_search',
+      data: {
+        'MdmsCriteria': {
+          'tenantId': account.tenantId,
+          'moduleDetails': [
+            {
+              'moduleName': 'HCM-SERVICE-REGISTRY',
+              'masterDetails': [
+                {'name': 'serviceRegistry'}
+              ],
+            }
+          ],
+        },
+      },
+    );
+    final registry = (res.data?['MdmsRes']?['HCM-SERVICE-REGISTRY']
+            ?['serviceRegistry'] as List?) ??
+        const [];
+    final map = <DataModelType, Map<ApiOperation, String>>{};
+    for (final service in registry) {
+      for (final a in (service['actions'] as List? ?? const [])) {
+        final op = ApiOperation.values
+            .firstWhereOrNull((o) => o.name == _camel('${a['action']}'));
+        final type = DataModelType.values
+            .firstWhereOrNull((t) => t.name == _camel('${a['entityName']}'));
+        if (op == null || type == null || a['path'] == null) continue;
+        (map[type] ??= {})[op] = '${a['path']}';
+      }
+    }
+    if (map.isEmpty) throw StateError('No HCM-SERVICE-REGISTRY on the server');
+    return _actionMap = map;
+  }
+
+  /// Remote repositories for the types the preview saves (app:
+  /// Constants.getRemoteRepositories).
+  static List<RemoteRepository> remoteRepositories(
+    Dio dio,
+    Map<DataModelType, Map<ApiOperation, String>> actionMap,
+  ) {
+    RemoteRepository? build(DataModelType type, Map<ApiOperation, String> a) {
+      switch (type) {
+        case DataModelType.individual:
+          return IndividualRemoteRepository(dio, actionMap: a);
+        case DataModelType.household:
+          return HouseholdRemoteRepository(dio, actionMap: a);
+        case DataModelType.householdMember:
+          return HouseholdMemberRemoteRepository(dio, actionMap: a);
+        case DataModelType.projectBeneficiary:
+          return ProjectBeneficiaryRemoteRepository(dio, actionMap: a);
+        case DataModelType.task:
+          return TaskRemoteRepository(dio, actionMap: a);
+        case DataModelType.sideEffect:
+          return SideEffectRemoteRepository(dio, actionMap: a);
+        case DataModelType.referral:
+          return ReferralRemoteRepository(dio, actionMap: a);
+        case DataModelType.hFReferral:
+          return HFReferralRemoteRepository(dio, actionMap: a);
+        case DataModelType.stock:
+          return StockRemoteRepository(dio, actionMap: a);
+        case DataModelType.stockReconciliation:
+          return StockReconciliationRemoteRepository(dio, actionMap: a);
+        case DataModelType.complaints:
+          return PgrServiceRemoteRepository(dio, actionMap: a);
+        default:
+          return null;
+      }
+    }
+
+    return [
+      for (final e in actionMap.entries) build(e.key, e.value),
+    ].whereNotNull().toList();
+  }
+
+  /// The local repositories the preview provides (PreviewRepositories).
+  static List<LocalRepository> localRepositories(BuildContext context) => [
+        context.read<LocalRepository<IndividualModel, IndividualSearchModel>>(),
+        context.read<LocalRepository<HouseholdModel, HouseholdSearchModel>>(),
+        context.read<
+            LocalRepository<HouseholdMemberModel,
+                HouseholdMemberSearchModel>>(),
+        context.read<
+            LocalRepository<ProjectBeneficiaryModel,
+                ProjectBeneficiarySearchModel>>(),
+        context.read<LocalRepository<TaskModel, TaskSearchModel>>(),
+        context.read<LocalRepository<SideEffectModel, SideEffectSearchModel>>(),
+        context.read<LocalRepository<ReferralModel, ReferralSearchModel>>(),
+        context.read<LocalRepository<HFReferralModel, HFReferralSearchModel>>(),
+        context.read<LocalRepository<StockModel, StockSearchModel>>(),
+        context.read<
+            LocalRepository<StockReconciliationModel,
+                StockReconciliationSearchModel>>(),
+        context.read<LocalRepository<PgrServiceModel, PgrServiceSearchModel>>(),
+      ];
+
+  /// Records waiting to be uploaded or confirmed (the app's sync count).
+  static int pendingCount(String userId) {
+    final mapper = SyncServiceSingleton().entityMapper;
+    final pending = OpLogManager.webEntries
+        .where((e) => e.createdBy == userId && !(e.syncedUp && e.syncedDown))
+        .toList();
+    return mapper?.getSyncCount(pending) ?? pending.length;
+  }
+
+  /// Uploads everything pending for the signed-in user. Same loop as
+  /// SyncService.performSync, without the background-service lock.
+  static Future<void> run(
+    BuildContext context,
+    DigitAccount account, {
+    void Function(String message)? onProgress,
+  }) async {
+    final userId = account.userUuid;
+    if (!account.signedIn || userId == null) {
+      throw StateError('Sign in to sync');
+    }
+    configure(tenantId: account.tenantId);
+    final locals = localRepositories(context);
+    final remotes = remoteRepositories(account.api(), await actionMap(account));
+    final bandwidth = BandwidthModel(userId: userId, batchSize: 50);
+    final progress = SyncServiceSingleton()
+        .progressStream
+        .listen((p) => onProgress?.call('${p.operation}: ${p.entityType}'));
+    try {
+      for (var i = 0; i < 10; i++) {
+        final down = (await Future.wait(
+                locals.map((e) => e.getItemsToBeSyncedDown(userId))))
+            .expand((e) => e)
+            .toList();
+        final up = (await Future.wait(
+                locals.map((e) => e.getItemsToBeSyncedUp(userId))))
+            .expand((e) => e)
+            .toList();
+        debugPrint('PreviewSync: round $i, up=${up.length}, down=${down.length}');
+        if (up.isEmpty && down.isEmpty) return;
+        if (down.isNotEmpty) {
+          onProgress?.call('Confirming ${down.length} uploaded records…');
+          await PerformSyncDown.syncDown(
+            bandwidthModel: bandwidth,
+            localRepositories: locals,
+            remoteRepositories: remotes,
+            configuration: PersistenceConfiguration.offlineFirst,
+          );
+        }
+        if (up.isNotEmpty) {
+          onProgress?.call('Uploading ${up.length} records…');
+          await PerformSyncUp.syncUp(
+            bandwidthModel: bandwidth,
+            localRepositories: locals,
+            remoteRepositories: remotes,
+          );
+        }
+      }
+    } finally {
+      await progress.cancel();
+    }
+  }
+
+  /// The beneficiary repositories the download writes to (app:
+  /// ProjectBeneficiariesDownSyncBloc).
+  static List<LocalRepository> _beneficiaryRepositories(BuildContext context) =>
+      localRepositories(context)
+          .where((r) => r is! LocalRepository<StockModel, StockSearchModel> &&
+              r is! LocalRepository<StockReconciliationModel,
+                  StockReconciliationSearchModel> &&
+              r is! LocalRepository<PgrServiceModel, PgrServiceSearchModel>)
+          .toList();
+
+  /// Downloads the households and beneficiaries of the selected boundary
+  /// from the server, in batches, as the app's beneficiary download does.
+  /// After the first full download, only changes since then are fetched.
+  /// Returns the server's total.
+  static Future<int> downloadBeneficiaries(
+    BuildContext context,
+    DigitAccount account, {
+    int batchSize = 50,
+    void Function(int done, int total)? onProgress,
+  }) async {
+    final project = account.project;
+    final locality = account.boundary?.code;
+    if (!account.signedIn || project == null || locality == null) {
+      throw StateError('Sign in and choose a project and boundary first');
+    }
+    configure(tenantId: account.tenantId);
+    final path = (await actionMap(account))[DataModelType.downsync]
+        ?[ApiOperation.search];
+    if (path == null) throw StateError('No downsync path in the service registry');
+    final locals = _beneficiaryRepositories(context);
+    final dio = account.api();
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'preview.downsync.${project.id}.$locality';
+    final lastSyncedTime = prefs.getInt(key);
+    final startedAt = DateTime.now().millisecondsSinceEpoch;
+
+    var offset = 0;
+    var total = 1;
+    while (offset < total) {
+      final res = await dio.post<dynamic>(
+        path,
+        queryParameters: {
+          'offset': offset,
+          'limit': batchSize,
+          'tenantId': account.tenantId,
+          'includeDeleted': true,
+        },
+        data: {
+          'DownsyncCriteria': {
+            'locality': locality,
+            'projectId': project.id,
+            'offset': offset,
+            'limit': batchSize,
+            'tenantId': account.tenantId,
+            'isDeleted': true,
+            if (lastSyncedTime != null) 'lastSyncedTime': lastSyncedTime,
+          },
+        },
+      );
+      final downsync = res.data?['Downsync'];
+      if (downsync is! Map<String, dynamic>) {
+        throw StateError('Unexpected download response');
+      }
+      total = (downsync['DownsyncCriteria']?['totalCount'] as num?)?.toInt() ?? 0;
+      await SyncServiceSingleton().entityMapper?.writeToEntityDB(downsync, locals);
+      offset += batchSize;
+      onProgress?.call(offset > total ? total : offset, total);
+      debugPrint('PreviewSync: downloaded ${offset > total ? total : offset}/$total');
+    }
+    await prefs.setInt(key, startedAt);
+    return total;
+  }
+}

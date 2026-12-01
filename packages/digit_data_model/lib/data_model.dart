@@ -43,6 +43,7 @@ export 'data/repositories/local/project_facility.dart';
 export 'data/repositories/local/project_resource.dart';
 export 'data/repositories/local/project_staff.dart';
 export 'data/repositories/oplog/oplog_manager.dart';
+export 'data/repositories/oplog/oplog_web_store.dart';
 export 'data/repositories/remote/attributes.dart';
 export 'data/repositories/remote/boundary.dart';
 export 'data/repositories/remote/facility.dart';

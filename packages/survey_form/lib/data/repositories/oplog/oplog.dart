@@ -1,4 +1,4 @@
-import 'package:digit_data_model/data/repositories/oplog/oplog.dart';
+import 'package:digit_data_model/data/repositories/oplog/oplog_manager.dart';
 import 'package:survey_form/survey_form.dart';
 
 

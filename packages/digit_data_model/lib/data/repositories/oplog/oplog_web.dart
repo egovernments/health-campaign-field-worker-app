@@ -1,21 +1,91 @@
 // Web version of oplog.dart, used by browser builds such as the flow preview.
 //
-// Same public API as the native OpLogManager, but entries are kept in memory
-// for the page session instead of in Isar (which cannot run in the browser).
-// There is no server sync on the web, so the sync queries return nothing and
-// the sync bookkeeping methods only update the in-memory entries.
+// Same public API and the same sync rules as the native OpLogManager (the
+// queries below mirror its Isar filters one for one), but entries live in a
+// map in memory instead of Isar, which cannot run in the browser. A host can
+// make them survive reloads by setting [OpLogManager.webStore]; every change
+// is then written through to it, and [OpLogManager.loadWebEntries] reads them
+// back at start-up.
 // Selected by oplog_manager.dart. Keep the public API in sync with oplog.dart.
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:isar/isar.dart';
 
 import '../../../data_model.dart';
+import '../../local_store/no_sql/schema/oplog_schema.dart' as schema;
+import 'oplog_web_store.dart';
 import '../../../utils/app_exception.dart';
 
-/// In-memory oplog store shared by every manager on the page.
+/// The oplog shared by every manager on the page.
 final Map<int, OpLog> _webOpLogs = {};
 int _nextWebOpLogId = 1;
+
+Map<String, dynamic> _toJson(OpLog o) => {
+      'id': o.id,
+      'entityString': o.entityString,
+      'entityType': o.entityType.name,
+      'operation': o.operation.name,
+      'serverGeneratedId': o.serverGeneratedId,
+      'clientReferenceId': o.clientReferenceId,
+      'syncedUpOn': o.syncedUpOn?.millisecondsSinceEpoch,
+      'syncedDownOn': o.syncedDownOn?.millisecondsSinceEpoch,
+      'createdBy': o.createdBy,
+      'createdAt': o.createdAt.millisecondsSinceEpoch,
+      'syncedUp': o.syncedUp,
+      'syncedDown': o.syncedDown,
+      'additionalIds': [
+        for (final a in o.additionalIds) {'idType': a.idType, 'id': a.id}
+      ],
+      'rowVersion': o.rowVersion,
+      'syncDownRetryCount': o.syncDownRetryCount,
+      'nonRecoverableError': o.nonRecoverableError,
+    };
+
+DateTime? _date(dynamic ms) =>
+    ms is int ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
+
+OpLog _fromJson(Map<String, dynamic> j) => OpLog()
+  ..id = j['id'] as int
+  ..entityString = j['entityString'] as String
+  ..entityType = DataModelType.values.byName(j['entityType'] as String)
+  ..operation = DataOperation.values.byName(j['operation'] as String)
+  ..serverGeneratedId = j['serverGeneratedId'] as String?
+  ..clientReferenceId = j['clientReferenceId'] as String?
+  ..syncedUpOn = _date(j['syncedUpOn'])
+  ..syncedDownOn = _date(j['syncedDownOn'])
+  ..createdBy = j['createdBy'] as String
+  ..createdAt = _date(j['createdAt']) ?? DateTime.now()
+  ..syncedUp = j['syncedUp'] as bool? ?? false
+  ..syncedDown = j['syncedDown'] as bool? ?? false
+  ..additionalIds = [
+    for (final a in (j['additionalIds'] as List? ?? const []))
+      schema.AdditionalId()
+        ..idType = '${a['idType']}'
+        ..id = '${a['id']}'
+  ]
+  ..rowVersion = j['rowVersion'] as int? ?? 1
+  ..syncDownRetryCount = j['syncDownRetryCount'] as int? ?? 0
+  ..nonRecoverableError = j['nonRecoverableError'] as bool? ?? false;
+
+/// Stores [oplog] in memory and in [OpLogManager.webStore].
+void _store(OpLog oplog) {
+  if (oplog.id == Isar.autoIncrement || oplog.id <= 0) {
+    oplog.id = _nextWebOpLogId++;
+  } else if (oplog.id >= _nextWebOpLogId) {
+    _nextWebOpLogId = oplog.id + 1;
+  }
+  _webOpLogs[oplog.id] = oplog;
+  final store = OpLogManager.webStore;
+  if (store != null) {
+    unawaited(store.save(oplog.id, _toJson(oplog)).catchError((Object e) {
+      debugPrint('[oplog:web] could not save ${oplog.id}: $e');
+    }));
+  }
+}
+
+Iterable<OpLog> _all(bool Function(OpLog) test) => _webOpLogs.values.where(test);
 
 abstract class OpLogManager<T extends EntityModel> {
   /// Kept for API compatibility with the native manager; not used on the web.
@@ -23,30 +93,145 @@ abstract class OpLogManager<T extends EntityModel> {
 
   const OpLogManager(this.isar);
 
-  /// Every entry written this session (newest last). Useful for previews that
-  /// show what a flow would save.
+  /// Persists the oplog across page loads when set.
+  static OpLogWebStore? webStore;
+
+  /// Reads the persisted oplog into memory. Call once at start-up, after
+  /// setting [webStore].
+  static Future<void> loadWebEntries() async {
+    final store = webStore;
+    if (store == null) return;
+    for (final json in await store.loadAll()) {
+      try {
+        final oplog = _fromJson(json);
+        _webOpLogs[oplog.id] = oplog;
+        if (oplog.id >= _nextWebOpLogId) _nextWebOpLogId = oplog.id + 1;
+      } catch (e) {
+        debugPrint('[oplog:web] skipped an unreadable entry: $e');
+      }
+    }
+  }
+
+  /// Every entry (oldest first).
   static List<OpLog> get webEntries =>
-      _webOpLogs.values.toList(growable: false);
+      _webOpLogs.values.sortedBy((e) => e.createdAt);
 
-  /// Clears the in-memory oplog.
-  static void clearWebEntries() => _webOpLogs.clear();
+  /// Clears the oplog, in memory and in [webStore].
+  static Future<void> clearWebEntries() async {
+    _webOpLogs.clear();
+    await webStore?.clear();
+  }
 
-  Iterable<OpLog> _where(bool Function(OpLog) test) =>
-      _webOpLogs.values.where(test);
+  /// Entries by [createdBy] not yet synced up (SyncBloc's pending count).
+  static Future<List<OpLog>> notSyncedUp(Isar isar, String createdBy) async =>
+      _all((e) => e.createdBy == createdBy && !e.syncedUp).toList();
 
-  /// No server sync on the web.
+  /// Entries by [createdBy] synced up but not yet synced down.
+  static Future<List<OpLog>> syncedUpNotDown(
+          Isar isar, String createdBy) async =>
+      _all((e) => e.createdBy == createdBy && e.syncedUp && !e.syncedDown)
+          .toList();
+
   Future<List<OpLogEntry<T>>> getPendingUpSync(
     DataModelType type, {
     required String createdBy,
-  }) async =>
-      [];
+  }) async {
+    bool pending(OpLog e) =>
+        e.entityType == type &&
+        !e.syncedUp &&
+        !e.syncedDown &&
+        e.createdBy == createdBy;
 
-  /// No server sync on the web.
+    final createOpLogs = _all((e) =>
+        pending(e) &&
+        e.operation == DataOperation.create &&
+        e.serverGeneratedId == null);
+    final singleCreateOpLogs = _all((e) =>
+        pending(e) &&
+        e.operation == DataOperation.singleCreate &&
+        e.serverGeneratedId == null);
+    final singleUpdateOpLogs = _all((e) =>
+        pending(e) &&
+        e.operation == DataOperation.singleUpdate &&
+        e.serverGeneratedId != null);
+
+    // Updates made before their create synced: copy the server id over.
+    for (final update in _all((e) =>
+        pending(e) &&
+        e.operation == DataOperation.update &&
+        e.serverGeneratedId == null &&
+        !e.nonRecoverableError).toList()) {
+      final create = _all((e) =>
+          e.clientReferenceId == update.clientReferenceId &&
+          e.operation == DataOperation.create &&
+          e.serverGeneratedId != null).firstOrNull;
+      if (create != null) {
+        _store(OpLogEntry.fromOpLog<T>(update)
+            .copyWith(
+              serverGeneratedId: create.serverGeneratedId,
+              rowVersion: create.rowVersion,
+            )
+            .oplog);
+      }
+    }
+
+    final updateOpLogs = _all((e) =>
+        pending(e) &&
+        e.operation == DataOperation.update &&
+        e.serverGeneratedId != null &&
+        !e.nonRecoverableError);
+    final errorOpLogs = _all((e) =>
+        e.entityType == type &&
+        !e.syncedDown &&
+        e.nonRecoverableError &&
+        e.createdBy == createdBy);
+    final deleteOpLogs = _all((e) =>
+        pending(e) &&
+        e.operation == DataOperation.delete &&
+        e.serverGeneratedId != null);
+    final nonRecoverableOpLogs = _all((e) =>
+        e.entityType == type &&
+        e.syncedUp &&
+        !e.syncedDown &&
+        !e.nonRecoverableError &&
+        e.syncDownRetryCount > DigitDataModelSingleton().syncDownRetryCount - 1 &&
+        e.createdBy == createdBy);
+
+    final entries = [
+      ...createOpLogs,
+      ...updateOpLogs,
+      ...deleteOpLogs,
+      ...singleCreateOpLogs,
+      ...singleUpdateOpLogs,
+      ...errorOpLogs,
+      ...nonRecoverableOpLogs,
+    ].sortedBy((e) => e.createdAt);
+
+    // One entry per record, the oldest first (as the native manager).
+    final entriesForUpSync = entries
+        .groupListsBy((e) => e.clientReferenceId)
+        .entries
+        .where((g) => g.key != null && g.value.isNotEmpty)
+        .map((g) => g.value.first);
+
+    return entriesForUpSync.map((e) => OpLogEntry.fromOpLog<T>(e)).toList();
+  }
+
   Future<List<OpLogEntry<T>>> getPendingDownSync(
     DataModelType type, {
     required String createdBy,
-  }) async =>
-      [];
+  }) async {
+    final oplogs = _all((e) =>
+            e.syncedUp &&
+            e.syncDownRetryCount < DigitDataModelSingleton().syncDownRetryCount &&
+            !e.syncedDown &&
+            e.entityType == type)
+        .sortedBy((e) => e.createdAt)
+        .where((e) =>
+            e.entityType != DataModelType.userLocation &&
+            e.entityType != DataModelType.complaints);
+    return oplogs.map((e) => OpLogEntry.fromOpLog<T>(e)).toList();
+  }
 
   Future<void> put(OpLogEntry<dynamic> entry) async {
     final oplog = entry
@@ -57,10 +242,7 @@ abstract class OpLogManager<T extends EntityModel> {
           nonRecoverableError: getNonRecoverableError(entry.entity),
         )
         .oplog;
-    if (oplog.id == Isar.autoIncrement || oplog.id <= 0) {
-      oplog.id = _nextWebOpLogId++;
-    }
-    _webOpLogs[oplog.id] = oplog;
+    _store(oplog);
     if (kDebugMode) {
       debugPrint('[oplog:web] ${oplog.operation.name} ${oplog.entityType.name} '
           '${oplog.clientReferenceId}');
@@ -75,12 +257,24 @@ abstract class OpLogManager<T extends EntityModel> {
   }) async {
     final now = DateTime.now();
     OpLog? oplog;
-    if (entry?.id != null) {
-      oplog = _webOpLogs[entry!.id!];
+    if (nonRecoverableError == true && id != null && entry != null) {
+      oplog = _webOpLogs[id];
+      if (oplog == null) return;
+      oplog
+        ..syncedUp = true
+        ..syncedDown = true
+        ..syncedDownOn = now
+        ..syncedUpOn = now;
+      _store(oplog);
+      return;
+    }
+    if (entry != null) {
+      if (entry.id == null) return;
+      oplog = _webOpLogs[entry.id!];
     } else if (id != null) {
       oplog = _webOpLogs[id];
     } else if (clientReferenceId != null) {
-      oplog = _where((e) => e.clientReferenceId == clientReferenceId).firstOrNull;
+      oplog = _all((e) => e.clientReferenceId == clientReferenceId).firstOrNull;
     } else {
       throw AppException('Invalid arguments');
     }
@@ -88,18 +282,14 @@ abstract class OpLogManager<T extends EntityModel> {
     oplog
       ..syncedUp = true
       ..syncedUpOn = now;
-    if (nonRecoverableError == true) {
-      oplog
-        ..syncedDown = true
-        ..syncedDownOn = now;
-    }
+    _store(oplog);
   }
 
   Future<void> updateServerGeneratedIds({
     required UpdateServerGeneratedIdModel model,
   }) async {
     for (final oplog
-        in _where((e) => e.clientReferenceId == model.clientReferenceId)
+        in _all((e) => e.clientReferenceId == model.clientReferenceId)
             .toList()) {
       final entry = OpLogEntry.fromOpLog<T>(oplog);
       var updated = entry.copyWith(
@@ -114,8 +304,7 @@ abstract class OpLogManager<T extends EntityModel> {
           syncedDownOn: DateTime.now(),
         );
       }
-      final next = updated.oplog;
-      _webOpLogs[next.id] = next;
+      _store(updated.oplog);
     }
   }
 
@@ -123,7 +312,7 @@ abstract class OpLogManager<T extends EntityModel> {
     String clientReferenceId,
     DataOperation operation,
   ) async {
-    final oplogs = _where((e) =>
+    final oplogs = _all((e) =>
             e.operation == operation &&
             e.clientReferenceId == clientReferenceId)
         .toList();
@@ -136,21 +325,56 @@ abstract class OpLogManager<T extends EntityModel> {
   Future<List<OpLog>> getSyncDownRetryList(
     String clientReferenceId,
   ) async =>
-      _where((e) => e.clientReferenceId == clientReferenceId).toList();
+      _all((e) => e.clientReferenceId == clientReferenceId).toList();
 
-  /// No server sync on the web, so nothing is ever retried.
   Future<bool> updateSyncDownRetry(
     String clientReferenceId,
-  ) async =>
-      false;
+  ) async {
+    final oplogs =
+        _all((e) => e.clientReferenceId == clientReferenceId).toList();
+    if (oplogs.isEmpty) {
+      throw AppException('OpLog not found for id: $clientReferenceId');
+    }
+    var markAsNonRecoverable = false;
+    for (final oplog in oplogs) {
+      final entry = OpLogEntry.fromOpLog<T>(oplog);
+      final count = entry.syncDownRetryCount < 0 ? 0 : entry.syncDownRetryCount;
+      var updated = entry.copyWith(syncDownRetryCount: count + 1);
+      if (updated.syncDownRetryCount >=
+          DigitDataModelSingleton().syncDownRetryCount) {
+        markAsNonRecoverable = true;
+        updated = updated.copyWith(nonRecoverableError: true);
+      }
+      _store(updated.oplog);
+    }
 
-  /// Same contract as the native manager; always empty on the web.
+    final first = oplogs.first.syncDownRetryCount;
+    final newRetryCount = (first < 0 ? 0 : first) + 1;
+    if (newRetryCount <= 1) {
+      await Future.delayed(const Duration(seconds: 1));
+    } else {
+      await Future.delayed(Duration(
+        seconds: DigitDataModelSingleton().retryTimeInterval * newRetryCount,
+      ));
+    }
+    return markAsNonRecoverable;
+  }
+
+  /// Create entries of [type] by [createdBy] that have not been synced up,
+  /// oldest first. Used by managers that sync creates only (e.g. complaints).
   @protected
   Future<List<OpLog>> pendingCreateOpLogs(
     DataModelType type, {
     required String createdBy,
   }) async =>
-      [];
+      _all((e) =>
+              e.entityType == type &&
+              e.operation == DataOperation.create &&
+              e.serverGeneratedId == null &&
+              !e.syncedUp &&
+              !e.syncedDown &&
+              e.createdBy == createdBy)
+          .sortedBy((e) => e.createdAt);
 
   String? getServerGeneratedId(T entity);
 

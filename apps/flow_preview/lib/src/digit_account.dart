@@ -74,6 +74,9 @@ class DigitAccount extends ChangeNotifier {
   static const _boundarySearch =
       '/boundary-service/boundary-relationships/_search';
 
+  /// A client for the signed-in user's server (token in RequestInfo).
+  Dio api() => _dio();
+
   Dio _dio() {
     final base = host!.endsWith('/') ? host! : '$host/';
     final dio = Dio(BaseOptions(

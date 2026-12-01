@@ -1,6 +1,12 @@
 import 'package:digit_data_model/data_model.dart';
-import 'package:digit_data_model/data/local_store/no_sql/schema/entity_mapper_listener.dart';
+import 'package:hcm_sync/hcm_sync.dart';
+
 import 'package:digit_flow_builder/utils/utils.dart';
+
+/// Sync-down retries and the retry delay (seconds), as in the app's
+/// environment config, now that the preview can sync with the server.
+const syncDownRetryCount = 3;
+const retryTimeInterval = 2;
 
 /// Invented sample session for the preview. No real user, project or place.
 ///
@@ -40,10 +46,10 @@ class PreviewSession {
     BeneficiaryType beneficiaryType = BeneficiaryType.household,
   }) {
     DigitDataModelSingleton().setData(
-      syncDownRetryCount: 0,
-      retryTimeInterval: 0,
+      syncDownRetryCount: syncDownRetryCount,
+      retryTimeInterval: retryTimeInterval,
       tenantId: tenantId,
-      entityMapper: _PreviewEntityMapper(),
+      entityMapper: EntityMapper(),
       errorDumpApiPath: '',
     );
 
@@ -75,10 +81,10 @@ class PreviewSession {
 /// must run right after sign-in, before projects are searched.
 void useTenant(String tenantId) {
   DigitDataModelSingleton().setData(
-    syncDownRetryCount: 0,
-    retryTimeInterval: 0,
+    syncDownRetryCount: syncDownRetryCount,
+    retryTimeInterval: retryTimeInterval,
     tenantId: tenantId,
-    entityMapper: _PreviewEntityMapper(),
+    entityMapper: EntityMapper(),
     errorDumpApiPath: '',
   );
   FlowBuilderSingleton().setTenantId(tenantId);
@@ -97,10 +103,10 @@ void applySignedInSession({
 }) {
   final projectType = project.additionalDetails?.projectType;
   DigitDataModelSingleton().setData(
-    syncDownRetryCount: 0,
-    retryTimeInterval: 0,
+    syncDownRetryCount: syncDownRetryCount,
+    retryTimeInterval: retryTimeInterval,
     tenantId: tenantId,
-    entityMapper: _PreviewEntityMapper(),
+    entityMapper: EntityMapper(),
     errorDumpApiPath: '',
   );
   final hierarchy = project.additionalDetails?.hierarchyType;
@@ -123,12 +129,4 @@ void applySignedInSession({
     userRoles: roles,
     beneficiaryIdMinCount: 0,
   );
-}
-
-/// The preview never syncs, so oplog entries are never turned back into
-/// entities. Kept only because DigitDataModelSingleton requires a mapper.
-class _PreviewEntityMapper extends EntityMapperListener {
-  @override
-  EntityModel getEntityMappers(String entityType, String entityString) =>
-      EntityModelMapper.fromJson(entityString);
 }

@@ -52,17 +52,8 @@ class SyncBloc extends Bloc<SyncEvent, SyncState> {
       final entityMapper = SyncServiceSingleton().entityMapper;
       if (entityMapper != null && length == null) {
         final results = await Future.wait([
-          isar.opLogs
-              .filter()
-              .createdByEqualTo(event.createdBy)
-              .syncedUpEqualTo(false)
-              .findAll(),
-          isar.opLogs
-              .filter()
-              .createdByEqualTo(event.createdBy)
-              .syncedUpEqualTo(true)
-              .syncedDownEqualTo(false)
-              .findAll(),
+          OpLogManager.notSyncedUp(isar, event.createdBy),
+          OpLogManager.syncedUpNotDown(isar, event.createdBy),
         ]);
         length = entityMapper.getSyncCount(results[0]) +
             entityMapper.getSyncCount(results[1]);
