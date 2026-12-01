@@ -454,13 +454,13 @@ class AppHomePage extends StatelessWidget {
                   sliver: SliverGrid(
                     delegate: SliverChildBuilderDelegate(
                       (context, i) {
-                        // Last tiles: beneficiary download and Sync data,
-                        // as on the app's home.
+                        // Last tiles: Beneficiary ID (download) and Sync
+                        // data, as on the app's home.
                         if (i == configs.length + 1) {
                           return _HomeItemCard(
-                            icon: Icons.download,
-                            label: _t(context, 'DOWNLOAD_BENEFICIARY_DATA'),
-                            onPressed: () => runBeneficiaryDownload(context),
+                            icon: Icons.account_box,
+                            label: _t(context, 'HOME_BENEFICIARY_ID_LABEL'),
+                            onPressed: () => runIdDownload(context),
                           );
                         }
                         if (i == configs.length) {
