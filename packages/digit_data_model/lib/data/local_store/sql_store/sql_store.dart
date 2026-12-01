@@ -508,9 +508,19 @@ class LocalSqlDataStore extends _$LocalSqlDataStore {
           // subsequent opens — cheap enough to run every launch.
           final indexSw = Stopwatch()..start();
           try {
-            await _createTaskSearchIndexes();
-            await _createNameAndEntityClientRefIndexes();
-            await _createV12HotPathIndexes();
+            Future<void> backfill() async {
+              await _createTaskSearchIndexes();
+              await _createNameAndEntityClientRefIndexes();
+              await _createV12HotPathIndexes();
+            }
+
+            // In the browser every statement outside a transaction is
+            // written through to IndexedDB; one transaction is one write.
+            if (kIsWeb) {
+              await transaction(backfill);
+            } else {
+              await backfill();
+            }
           } catch (e) {
             if (kDebugMode) {
               print("beforeOpen index backfill failed: $e");
@@ -519,7 +529,9 @@ class LocalSqlDataStore extends _$LocalSqlDataStore {
           indexSw.stop();
 
           final analyzeSw = Stopwatch()..start();
-          try {
+          // Planner statistics are tuning for the on-device SQLCipher
+          // database; in the browser they only add IndexedDB writes.
+          if (!kIsWeb) try {
             await customStatement('PRAGMA analysis_limit = 400;');
             await customStatement('ANALYZE');
             // PRAGMA optimize is SQLite's built-in "auto-refresh stats
