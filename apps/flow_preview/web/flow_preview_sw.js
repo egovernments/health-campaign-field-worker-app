@@ -88,6 +88,23 @@ async function networkFirst(request, cacheKey) {
   }
 }
 
+/// For read-only data: the network if it answers within [ms], otherwise
+/// the saved copy (a slow phone connection must not leave screens without
+/// labels or configs). The network keeps going and refreshes the copy.
+async function networkFirstWithin(request, cacheKey, ms) {
+  const cache = await caches.open(CACHE);
+  const network = fetch(request).then((response) => {
+    if (response.ok) cache.put(cacheKey, response.clone());
+    return response;
+  });
+  const cached = await cache.match(cacheKey);
+  if (!cached) return network;
+  return Promise.race([
+    network.catch(() => cached),
+    new Promise((resolve) => setTimeout(() => resolve(cached), ms)),
+  ]);
+}
+
 /// A GET key for a read-only POST: its URL and body without RequestInfo.
 async function postCacheKey(request) {
   let body = await request.clone().text();
@@ -115,7 +132,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method === 'POST') {
     if (READ_ONLY_POST.test(url.pathname)) {
       event.respondWith(
-        postCacheKey(request).then((key) => networkFirst(request, key))
+        postCacheKey(request).then((key) => networkFirstWithin(request, key, 8000))
       );
     }
     return;

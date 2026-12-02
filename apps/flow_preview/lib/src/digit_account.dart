@@ -13,6 +13,7 @@ import 'saved_session.dart';
 import 'messages_loader.dart'
     show MessageServerSettings, fetchMessagesFor, fetchProjectConfigs, useDevProxy;
 import 'session.dart';
+import 'http.dart';
 
 /// A real DIGIT sign-in for the preview, so flows run with the user's actual
 /// project, project type (cycles, eligibility) and boundary, as on a phone.
@@ -85,7 +86,7 @@ class DigitAccount extends ChangeNotifier {
 
   Dio _dio() {
     final base = host!.endsWith('/') ? host! : '$host/';
-    final dio = Dio(BaseOptions(
+    final dio = previewDio(BaseOptions(
       baseUrl: _local ? '${Uri.base.origin}/digit-proxy' : base.substring(0, base.length - 1),
       headers: _local ? {'X-Digit-Upstream': base} : null,
     ));
@@ -136,7 +137,7 @@ class DigitAccount extends ChangeNotifier {
         .join('&');
     final Response res;
     try {
-      res = await Dio().post(
+      res = await previewDio().post(
         _local ? '/digit-proxy$_loginPath' : '${base.substring(0, base.length - 1)}$_loginPath',
         data: form,
         options: Options(headers: {
@@ -304,6 +305,7 @@ class DigitAccount extends ChangeNotifier {
   }
 
   void signOut() {
+    MessageServerSettings.signedInTenant = null;
     _token = null;
     _userInfo = null;
     projects = const [];

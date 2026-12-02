@@ -13,6 +13,7 @@ import 'digit_account.dart';
 import 'localization.dart';
 import 'messages_loader.dart';
 import 'records_panel.dart';
+import 'http.dart';
 
 /// Start page: load a config (example, paste or `?config=<url>`), then open it
 /// in the real flow builder.
@@ -72,7 +73,7 @@ class _PreviewHomePageState extends State<PreviewHomePage> {
       if (url.startsWith('mdms:')) {
         _setText(await fetchConfigFromMdms(url));
       } else {
-        final res = await Dio().get<String>(url,
+        final res = await previewDio().get<String>(url,
             options: Options(responseType: ResponseType.plain));
         _setText(res.data ?? '');
       }
@@ -185,7 +186,7 @@ class _PreviewHomePageState extends State<PreviewHomePage> {
         if (module == null) throw Exception('no config loaded');
         list = await fetchMessagesFor(module);
       } else {
-        final res = await Dio().get<String>(url,
+        final res = await previewDio().get<String>(url,
             options: Options(responseType: ResponseType.plain));
         list = parseMessages(res.data ?? '[]');
       }

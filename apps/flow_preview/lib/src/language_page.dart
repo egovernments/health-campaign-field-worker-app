@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'localization.dart';
 import 'messages_loader.dart';
 import 'router.dart';
+import 'http.dart';
 
 class StateLanguage {
   final String label;
@@ -39,9 +40,9 @@ Future<List<StateLanguage>> fetchStateLanguages() async {
     },
   };
   final res = useDevProxy
-      ? await Dio().post<dynamic>('/digit-proxy/$path',
+      ? await previewDio().post<dynamic>('/digit-proxy/$path',
           data: body, options: Options(headers: {'X-Digit-Upstream': base}))
-      : await Dio().post<dynamic>('$base$path', data: body);
+      : await previewDio().post<dynamic>('$base$path', data: body);
   final records = [
     for (final m in (res.data?['mdms'] as List? ?? const []))
       if (m is Map && m['data'] is Map && m['isActive'] != false)

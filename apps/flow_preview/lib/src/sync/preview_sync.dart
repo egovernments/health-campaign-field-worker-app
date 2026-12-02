@@ -370,7 +370,9 @@ class PreviewSync {
     final deviceUuid = await _deviceUuid();
     var offset = 0;
     var total = 0;
-    while (true) {
+    // As the app's UniqueIdBloc, with a cap so a server that keeps answering
+    // can never keep the download going forever.
+    for (var round = 0; round < 200; round++) {
       final response = await remote.searchWithMetadata(
         UniqueIdPoolSearchModel(
           deviceInfo: 'flow-preview browser',

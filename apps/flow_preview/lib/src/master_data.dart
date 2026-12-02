@@ -61,15 +61,23 @@ Future<void> downloadProjectMasterData(
         actionMap: {ApiOperation.search: _productVariantSearch});
     final variantLocal =
         ProductVariantLocalRepository(sql, ProductVariantOpLogManager(isar));
-    var variants = 0;
+    // Fetch first, then save everything in one transaction: one IndexedDB
+    // write instead of one per row, so other saves (e.g. beneficiary IDs)
+    // are not queued behind this.
+    final variantList = <ProductVariantModel>[];
     for (final resource in resources) {
-      await resourceLocal.create(resource, createOpLog: false);
-      for (final variant in await variantRemote.search(ProductVariantSearchModel(
-          id: [resource.resource.productVariantId]))) {
-        await variantLocal.create(variant, createOpLog: false);
-        variants++;
-      }
+      variantList.addAll(await variantRemote.search(ProductVariantSearchModel(
+          id: [resource.resource.productVariantId])));
     }
+    await sql.transaction(() async {
+      for (final resource in resources) {
+        await resourceLocal.create(resource, createOpLog: false);
+      }
+      for (final variant in variantList) {
+        await variantLocal.create(variant, createOpLog: false);
+      }
+    });
+    final variants = variantList.length;
     debugPrint('Preview: saved ${resources.length} project resources, '
         '$variants product variants');
   } catch (e) {

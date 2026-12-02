@@ -2,6 +2,7 @@ import 'package:digit_data_model/data_model.dart';
 import 'package:hcm_sync/hcm_sync.dart';
 
 import 'package:digit_flow_builder/utils/utils.dart';
+import 'messages_loader.dart' show MessageServerSettings;
 
 /// Sync-down retries and the retry delay (seconds), as in the app's
 /// environment config, now that the preview can sync with the server.
@@ -80,6 +81,7 @@ class PreviewSession {
 /// remote repositories add `tenantId` from DigitDataModelSingleton, so this
 /// must run right after sign-in, before projects are searched.
 void useTenant(String tenantId) {
+  MessageServerSettings.signedInTenant = tenantId;
   DigitDataModelSingleton().setData(
     syncDownRetryCount: syncDownRetryCount,
     retryTimeInterval: retryTimeInterval,

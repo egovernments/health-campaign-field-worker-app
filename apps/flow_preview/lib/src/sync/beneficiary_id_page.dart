@@ -68,20 +68,28 @@ class _BeneficiaryIdPageState extends State<BeneficiaryIdPage> {
   Future<void> _download() async {
     final account = context.read<DigitAccount>();
     final navigator = Navigator.of(context, rootNavigator: true);
+    final progress = ValueNotifier<String?>(null);
     showCustomPopup(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Popup(
         type: PopUpType.simple,
         title: '',
-        additionalWidgets: [_DownloadSpinner(title: _t(context, 'FETCHING_BENEFICIARY_IDS'))],
+        additionalWidgets: [
+          ValueListenableBuilder<String?>(
+            valueListenable: progress,
+            builder: (_, text, __) => _DownloadSpinner(
+                title: _t(context, 'FETCHING_BENEFICIARY_IDS'), subtitle: text),
+          ),
+        ],
       ),
     );
     Object? error;
     var count = 0;
     try {
       count = await PreviewSync.downloadBeneficiaryIds(context, account,
-          batchSize: _batchSize);
+          batchSize: _batchSize,
+          onProgress: (done, all) => progress.value = '$done / $all');
     } catch (e) {
       error = e;
       debugPrint('Beneficiary ID download failed: $e');
@@ -188,8 +196,9 @@ class _BeneficiaryIdPageState extends State<BeneficiaryIdPage> {
 /// The app's DownloadSpinnerContent.
 class _DownloadSpinner extends StatelessWidget {
   final String title;
+  final String? subtitle;
 
-  const _DownloadSpinner({required this.title});
+  const _DownloadSpinner({required this.title, this.subtitle});
 
   @override
   Widget build(BuildContext context) {
@@ -211,6 +220,16 @@ class _DownloadSpinner extends StatelessWidget {
                 ),
           ),
         ),
+        if (subtitle != null)
+          Center(
+            child: Text(
+              subtitle!,
+              textAlign: TextAlign.center,
+              style: theme.digitTextTheme(context).bodyS.copyWith(
+                    color: theme.colorTheme.text.secondary,
+                  ),
+            ),
+          ),
       ],
     );
   }

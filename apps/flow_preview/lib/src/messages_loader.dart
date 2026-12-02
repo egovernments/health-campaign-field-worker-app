@@ -8,6 +8,7 @@ import 'browser_storage_stub.dart'
     if (dart.library.js_interop) 'browser_storage_web.dart';
 import 'config_loader.dart';
 import 'localization.dart';
+import 'http.dart';
 
 /// Exceptions to the app's naming rule `hcm-<config name>-<project ref>`
 /// (apps/health_campaign_field_worker_app/lib/pages/home.dart), keyed by the
@@ -141,7 +142,7 @@ Future<List<PreviewMessage>> _fetchOnce({
   final local = useDevProxy;
   if (local) {
     try {
-      final res = await Dio().post<dynamic>(
+      final res = await previewDio().post<dynamic>(
         '/digit-proxy/$path',
         queryParameters: query,
         data: body,
@@ -159,7 +160,7 @@ Future<List<PreviewMessage>> _fetchOnce({
   }
 
   try {
-    final res = await Dio().post<dynamic>(
+    final res = await previewDio().post<dynamic>(
       '$base$path',
       queryParameters: query,
       data: body,
@@ -242,8 +243,27 @@ class MessageServerSettings {
   static Future<void> loadConsoleConfig() async {
     final served = Uri.base.isScheme('http') || Uri.base.isScheme('https');
     if (useDevProxy || !served) return;
-    consoleConfig = await readConsoleConfig()
+    // Remembered: on a slow connection the lookup can time out, and the
+    // wrong tenant would then load no messages.
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {}
+    final fresh = await readConsoleConfig()
         .timeout(const Duration(seconds: 5), onTimeout: () => const {});
+    if (fresh.isNotEmpty) {
+      consoleConfig = fresh;
+      try {
+        await prefs?.setString('preview.consoleConfig', jsonEncode(fresh));
+      } catch (_) {}
+    } else {
+      try {
+        final saved = prefs?.getString('preview.consoleConfig');
+        if (saved != null) {
+          consoleConfig = Map<String, String>.from(jsonDecode(saved) as Map);
+        }
+      } catch (_) {}
+    }
   }
 
   static MessageServerSettings get pageDefaults {
@@ -266,6 +286,10 @@ class MessageServerSettings {
     );
   }
 
+  /// The signed-in user's tenant (set at sign-in and restore). Messages and
+  /// MDMS are read for it, whatever the page defaults or saved settings say.
+  static String? signedInTenant;
+
   static Future<MessageServerSettings> load() async {
     if (override != null) return override!;
     final d = pageDefaults;
@@ -273,7 +297,7 @@ class MessageServerSettings {
       final prefs = await SharedPreferences.getInstance();
       return MessageServerSettings(
         prefs.getString('preview.server') ?? d.host,
-        prefs.getString('preview.tenant') ?? d.tenant,
+        signedInTenant ?? prefs.getString('preview.tenant') ?? d.tenant,
         prefs.getString('preview.locale') ?? d.locale,
         prefs.getString('preview.hierarchy') ?? d.hierarchy,
       );
@@ -556,7 +580,7 @@ Future<List<Map<String, dynamic>>> mdmsSearch(
   final base = s.host.endsWith('/') ? s.host : '${s.host}/';
   const path = 'egov-mdms-service/v2/_search';
   final local = useDevProxy;
-  final res = await Dio().post<dynamic>(
+  final res = await previewDio().post<dynamic>(
     local ? '/digit-proxy/$path' : '$base$path',
     data: {
       'MdmsCriteria': {
