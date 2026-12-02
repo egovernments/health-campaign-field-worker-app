@@ -21,6 +21,8 @@ import 'package:lottie/lottie.dart';
 import '../app_screens.dart' show PreviewAppHeader;
 import '../digit_account.dart';
 import '../localization.dart';
+import '../messages_loader.dart'
+    show MessageServerSettings, fetchMessages, lastMessagesLocale;
 import 'preview_sync.dart';
 
 String _t(BuildContext context, String key) =>
@@ -39,7 +41,27 @@ class _BeneficiaryIdPageState extends State<BeneficiaryIdPage> {
   @override
   void initState() {
     super.initState();
+    _loadMessages();
     _load();
+  }
+
+  /// This screen's labels are in hcm-beneficiary, which the preview
+  /// otherwise loads only when a flow opens: load it here too, so the screen
+  /// shows text and not codes the first time it is opened.
+  Future<void> _loadMessages() async {
+    final store = context.read<PreviewMessages>();
+    final account = context.read<DigitAccount>();
+    try {
+      final s = await MessageServerSettings.load();
+      store.addAll(await fetchMessages(
+        host: s.host,
+        tenantId: account.tenantId ?? s.tenant,
+        locale: lastMessagesLocale ?? s.locale,
+        modules: 'hcm-common,hcm-beneficiary',
+      ));
+    } catch (e) {
+      debugPrint('Beneficiary IDs: could not load messages: $e');
+    }
   }
 
   Future<void> _load() async {
@@ -152,6 +174,14 @@ class _BeneficiaryIdPageState extends State<BeneficiaryIdPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Rebuilt when messages arrive (see [_loadMessages]).
+    return ValueListenableBuilder<List<PreviewMessage>>(
+      valueListenable: context.read<PreviewMessages>(),
+      builder: (context, _, __) => _buildPage(context),
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
     return Scaffold(
       body: ScrollableContent(
         enableFixedDigitButton: true,
