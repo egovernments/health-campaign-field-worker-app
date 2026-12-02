@@ -85,3 +85,7 @@ flutter:
   assets:
     - assets/examples/
     - assets/animated_json/
+    # Scanner beep / buzzer: audioplayers loads 'audio/*.wav' from the app's
+    # own assets, as in the field worker app.
+    - assets/audio/add.wav
+    - assets/audio/buzzer.wav

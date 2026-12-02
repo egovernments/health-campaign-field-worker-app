@@ -408,7 +408,9 @@ class DigitScannerPageState extends LocalizedState<DigitScannerPage>
           }
         },
         builder: (context, state) {
-          return _cameras.isNotEmpty
+          // On the web WebScanView opens the camera itself; there is no
+          // camera-plugin list to wait for.
+          return (kIsWeb || _cameras.isNotEmpty)
               ? !manualCode
                   ? scanWidget(context, theme, textTheme, state)
                   : manualEntryWidget(context, theme, textTheme)
@@ -1301,6 +1303,8 @@ class DigitScannerPageState extends LocalizedState<DigitScannerPage>
                   onBackButtonPressed: _handleBackButtonPressed,
                 ),
         ),
+        // Torch: camera plugin (phones) only.
+        if (!kIsWeb)
         Positioned(
           top: spacer1 * 1.5,
           left: spacer1,

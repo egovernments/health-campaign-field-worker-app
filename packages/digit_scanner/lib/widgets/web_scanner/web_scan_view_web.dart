@@ -153,13 +153,15 @@ class _WebScanViewState extends State<WebScanView> {
     }
   }
 
-  /// A code once, not again while it stays in view (2 s).
+  /// A code once, and not again while it stays in view: only after it has
+  /// been out of view for 1.5 s (moved away and back) is it read again.
   void _report(String value) {
     final now = DateTime.now();
-    if (value == _lastValue && now.difference(_lastAt).inSeconds < 2) return;
+    final stillInView = value == _lastValue &&
+        now.difference(_lastAt) < const Duration(milliseconds: 1500);
     _lastValue = value;
     _lastAt = now;
-    widget.onDetected(value);
+    if (!stillInView) widget.onDetected(value);
   }
 
   void _stopTracks(web.MediaStream stream) {
