@@ -127,126 +127,23 @@ class DigitScannerUtils {
         inputImage.metadata?.rotation != null) {
       // If barcodes are found
       if (barcodes.isNotEmpty) {
-        final bloc = context.read<DigitScannerBloc>();
-
-        // Check if the widget is scanning GS1 codes
-        if (isGS1code) {
-          try {
-            // Parse the first barcode using GS1BarcodeParser
-            final parser = GS1BarcodeParser.defaultParser();
-            final parsedResult =
-                parser.parse(barcodes.first.displayValue.toString());
-
-            // Per-scan duplicate check
-            if (duplicateCheckFn != null) {
-              try {
-                final serialized =
-                    DigitScannerUtils().serializeGs1Barcodes([parsedResult]);
-                final isDuplicate = await duplicateCheckFn(serialized);
-                if (isDuplicate) {
-                  await handleError(duplicateCheckMessage ??
-                      localizations
-                          .translate(i18.scanner.resourceAlreadyScanned));
-                  return;
-                }
-              } catch (e) {
-                debugPrint('Duplicate check failed (GS1 camera scan): $e');
-                await handleError(localizations
-                    .translate(i18.scanner.duplicateCheckFailed));
-                return;
-              }
-            }
-
-            // Check if the barcode has already been scanned
-            // Compare full serialized form (all AI elements) to avoid false
-            // positives when serial number is optional and the last AI varies.
-            final newSerialized =
-                DigitScannerUtils().serializeGs1Barcodes([parsedResult]);
-            final alreadyScanned = bloc.state.barCodes.any((element) {
-              final existingSerialized =
-                  DigitScannerUtils().serializeGs1Barcodes([element]);
-              return existingSerialized == newSerialized;
-            });
-
-            if (alreadyScanned) {
-              // Handle error if the barcode is already scanned
-              await handleError(
-                  localizations.translate(i18.scanner.resourceAlreadyScanned));
-            } else if (regex != null &&
-                regex.trim().isNotEmpty &&
-                !RegExp(regex)
-                    .hasMatch(barcodes.first.displayValue.toString())) {
-              // Handle error if barcode doesn't match regex pattern
-              final errorMsg = patternMessage != null
-                  ? localizations.translate(patternMessage)
-                  : localizations.translate(i18.scanner.invalidBarcode);
-              await handleError(errorMsg);
-            } else if (quantity > result.length) {
-              // Store the parsed result if the quantity is greater than result length
-              await storeValue(parsedResult);
-            } else if (quantity <= result.length) {
-              // Handle error if there is a mismatch in the scanned resource count
-              // Use custom message from validations if provided
-              final errorMessage = scanLimitMessage != null
-                  ? localizations.translate(scanLimitMessage)
-                  : localizations.translate(i18.scanner.scannedQtyExceed);
-              await handleError(errorMessage);
-            } else {
-              // Handle error if there is a mismatch in the scanned resource
-              await handleError(
-                  localizations.translate(i18.scanner.invalidBarcode));
-            }
-          } catch (e) {
-            // Handle error if parsing fails
-            await handleError(
-                localizations.translate(i18.scanner.resourcesScanFailed));
-          }
-        } else {
-          // For non-GS1 codes
-          // Per-scan duplicate check
-          if (duplicateCheckFn != null) {
-            try {
-              final isDuplicate = await duplicateCheckFn(
-                  barcodes.first.displayValue.toString());
-              if (isDuplicate) {
-                await handleError(duplicateCheckMessage ??
-                    localizations
-                        .translate(i18.scanner.resourceAlreadyScanned));
-                return;
-              }
-            } catch (e) {
-              debugPrint('Duplicate check failed (QR camera scan): $e');
-              await handleError(localizations
-                  .translate(i18.scanner.duplicateCheckFailed));
-              return;
-            }
-          }
-
-          if (bloc.state.qrCodes.contains(barcodes.first.displayValue)) {
-            // Handle error if the QR code is already scanned
-            await handleError(
-                localizations.translate(i18.scanner.resourceAlreadyScanned));
-            return;
-          } else if (regex != null &&
-              regex.trim().isNotEmpty &&
-              !RegExp(regex).hasMatch(barcodes.first.displayValue.toString())) {
-            // Handle error if QR code doesn't match regex pattern
-            final errorMsg = patternMessage != null
-                ? localizations.translate(patternMessage)
-                : localizations.translate(i18.scanner.invalidBarcode);
-            await handleError(errorMsg);
-          } else if (quantity > bloc.state.qrCodes.length) {
-            // Store the QR code if not already scanned and quantity limit not reached
-            await storeCode(barcodes.first.displayValue.toString());
-          } else {
-            // Handle error if the quantity limit is reached
-            // Use custom message from validations if provided
-            final errorMessage = scanLimitMessage != null
-                ? localizations.translate(scanLimitMessage)
-                : localizations.translate(i18.scanner.scannedQtyExceed);
-            await handleError(errorMessage);
-          }
-        }
+        final proceed = await processScannedValue(
+          context: context,
+          value: barcodes.first.displayValue.toString(),
+          isGS1code: isGS1code,
+          quantity: quantity,
+          result: result,
+          handleError: handleError,
+          storeValue: storeValue,
+          storeCode: storeCode,
+          localizations: localizations,
+          scanLimitMessage: scanLimitMessage,
+          regex: regex,
+          patternMessage: patternMessage,
+          duplicateCheckFn: duplicateCheckFn,
+          duplicateCheckMessage: duplicateCheckMessage,
+        );
+        if (!proceed) return;
       }
 
       // Create a custom painter to draw the detected barcodes
@@ -273,6 +170,151 @@ class DigitScannerUtils {
 
     // Mark the processing as complete
     setBusy(false);
+  }
+
+
+  /// What a scan does with the scanned text (GS1 parsing, duplicate, pattern
+  /// and quantity checks, then storing it), whatever read it: ML Kit on the
+  /// camera image on phones, or the browser decoder on the web. Returns
+  /// false where processing stops early (as the camera loop expects).
+  Future<bool> processScannedValue({
+    required BuildContext context,
+    required String value,
+    required bool isGS1code,
+    required int quantity,
+    required List<GS1Barcode> result,
+    required Function handleError,
+    required Function storeValue,
+    required Function storeCode,
+    required ScannerLocalization localizations,
+    String? scanLimitMessage,
+    String? regex,
+    String? patternMessage,
+    Future<bool> Function(String scannedValue)? duplicateCheckFn,
+    String? duplicateCheckMessage,
+  }) async {
+
+    final bloc = context.read<DigitScannerBloc>();
+
+    // Check if the widget is scanning GS1 codes
+    if (isGS1code) {
+      try {
+        // Parse the first barcode using GS1BarcodeParser
+        final parser = GS1BarcodeParser.defaultParser();
+        final parsedResult =
+            parser.parse(value);
+
+        // Per-scan duplicate check
+        if (duplicateCheckFn != null) {
+          try {
+            final serialized =
+                DigitScannerUtils().serializeGs1Barcodes([parsedResult]);
+            final isDuplicate = await duplicateCheckFn(serialized);
+            if (isDuplicate) {
+              await handleError(duplicateCheckMessage ??
+                  localizations
+                      .translate(i18.scanner.resourceAlreadyScanned));
+              return false;
+            }
+          } catch (e) {
+            debugPrint('Duplicate check failed (GS1 camera scan): $e');
+            await handleError(localizations
+                .translate(i18.scanner.duplicateCheckFailed));
+            return false;
+          }
+        }
+
+        // Check if the barcode has already been scanned
+        // Compare full serialized form (all AI elements) to avoid false
+        // positives when serial number is optional and the last AI varies.
+        final newSerialized =
+            DigitScannerUtils().serializeGs1Barcodes([parsedResult]);
+        final alreadyScanned = bloc.state.barCodes.any((element) {
+          final existingSerialized =
+              DigitScannerUtils().serializeGs1Barcodes([element]);
+          return existingSerialized == newSerialized;
+        });
+
+        if (alreadyScanned) {
+          // Handle error if the barcode is already scanned
+          await handleError(
+              localizations.translate(i18.scanner.resourceAlreadyScanned));
+        } else if (regex != null &&
+            regex.trim().isNotEmpty &&
+            !RegExp(regex)
+                .hasMatch(value)) {
+          // Handle error if barcode doesn't match regex pattern
+          final errorMsg = patternMessage != null
+              ? localizations.translate(patternMessage)
+              : localizations.translate(i18.scanner.invalidBarcode);
+          await handleError(errorMsg);
+        } else if (quantity > result.length) {
+          // Store the parsed result if the quantity is greater than result length
+          await storeValue(parsedResult);
+        } else if (quantity <= result.length) {
+          // Handle error if there is a mismatch in the scanned resource count
+          // Use custom message from validations if provided
+          final errorMessage = scanLimitMessage != null
+              ? localizations.translate(scanLimitMessage)
+              : localizations.translate(i18.scanner.scannedQtyExceed);
+          await handleError(errorMessage);
+        } else {
+          // Handle error if there is a mismatch in the scanned resource
+          await handleError(
+              localizations.translate(i18.scanner.invalidBarcode));
+        }
+      } catch (e) {
+        // Handle error if parsing fails
+        await handleError(
+            localizations.translate(i18.scanner.resourcesScanFailed));
+      }
+    } else {
+      // For non-GS1 codes
+      // Per-scan duplicate check
+      if (duplicateCheckFn != null) {
+        try {
+          final isDuplicate = await duplicateCheckFn(
+              value);
+          if (isDuplicate) {
+            await handleError(duplicateCheckMessage ??
+                localizations
+                    .translate(i18.scanner.resourceAlreadyScanned));
+            return false;
+          }
+        } catch (e) {
+          debugPrint('Duplicate check failed (QR camera scan): $e');
+          await handleError(localizations
+              .translate(i18.scanner.duplicateCheckFailed));
+          return false;
+        }
+      }
+
+      if (bloc.state.qrCodes.contains(value)) {
+        // Handle error if the QR code is already scanned
+        await handleError(
+            localizations.translate(i18.scanner.resourceAlreadyScanned));
+        return false;
+      } else if (regex != null &&
+          regex.trim().isNotEmpty &&
+          !RegExp(regex).hasMatch(value)) {
+        // Handle error if QR code doesn't match regex pattern
+        final errorMsg = patternMessage != null
+            ? localizations.translate(patternMessage)
+            : localizations.translate(i18.scanner.invalidBarcode);
+        await handleError(errorMsg);
+      } else if (quantity > bloc.state.qrCodes.length) {
+        // Store the QR code if not already scanned and quantity limit not reached
+        await storeCode(value);
+      } else {
+        // Handle error if the quantity limit is reached
+        // Use custom message from validations if provided
+        final errorMessage = scanLimitMessage != null
+            ? localizations.translate(scanLimitMessage)
+            : localizations.translate(i18.scanner.scannedQtyExceed);
+        await handleError(errorMessage);
+      }
+    }
+    return true;
   }
 
   Future<void> handleError({

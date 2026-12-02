@@ -52,6 +52,9 @@ dependencies:
   google_mlkit_commons: ^0.7.1
   intl: ^0.19.0
   permission_handler: ^11.3.1
+  # Browser camera scanning (flow preview): pure-Dart decoder and DOM APIs.
+  zxing_lib: ^1.1.4
+  web: ^0.5.1
 
 dev_dependencies:
   flutter_test:

@@ -14,6 +14,7 @@ import 'package:digit_ui_components/widgets/atoms/input_wrapper.dart';
 import 'package:digit_ui_components/widgets/atoms/pop_up_card.dart';
 import 'package:digit_ui_components/widgets/molecules/digit_card.dart';
 import 'package:digit_ui_components/widgets/molecules/show_pop_up.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -26,6 +27,7 @@ import 'package:reactive_forms/reactive_forms.dart';
 import '../../utils/i18_key_constants.dart' as i18;
 import '../blocs/scanner.dart';
 import '../widgets/vision_detector_views/detector_view.dart';
+import '../widgets/web_scanner/web_scan_view.dart';
 
 @RoutePage()
 class DigitScannerPage extends LocalizedStatefulWidget {
@@ -194,7 +196,8 @@ class DigitScannerPageState extends LocalizedState<DigitScannerPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _checkAndRequestCameraPermission();
+    // In the browser the camera view asks for camera access itself.
+    if (!kIsWeb) _checkAndRequestCameraPermission();
     if (!widget.isEditEnabled) {
       // Clear scanner state for new scan
       context
@@ -443,6 +446,33 @@ class DigitScannerPageState extends LocalizedState<DigitScannerPage>
     );
   }
 
+  /// A code read by the browser camera (WebScanView): the same checks and
+  /// storing as a code read by ML Kit on phones.
+  Future<void> processScannedText(String value) async {
+    if (!_canProcess || _isBusy) return;
+    setState(() {
+      _isBusy = true;
+      _text = '';
+    });
+    final proceed = await DigitScannerUtils().processScannedValue(
+      context: context,
+      value: value,
+      isGS1code: widget.effectiveIsGS1code,
+      quantity: widget.effectiveQuantity,
+      result: result,
+      handleError: handleErrorWrapper,
+      storeValue: storeValueWrapper,
+      storeCode: storeCodeWrapper,
+      localizations: localizations,
+      scanLimitMessage: widget.scanLimitMessage,
+      regex: widget.effectiveRegex,
+      patternMessage: widget.patternMessage,
+      duplicateCheckFn: widget.duplicateCheckFn,
+      duplicateCheckMessage: widget.duplicateCheckMessage,
+    );
+    if (proceed && mounted) setState(() => _isBusy = false);
+  }
+
   Future<void> handleErrorWrapper(String message) async {
     await DigitScannerUtils().handleError(
       context: context,
@@ -509,12 +539,14 @@ class DigitScannerPageState extends LocalizedState<DigitScannerPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _cameraController?.dispose();
-    _barcodeScanner.close();
+    if (!kIsWeb) _barcodeScanner.close();
     _cameras = [];
     super.dispose();
   }
 
   void initializeCameras() async {
+    // The browser uses WebScanView, not the camera plugin.
+    if (kIsWeb) return;
     if (_cameras.isEmpty) {
       _cameras = await availableCameras();
     }
@@ -1247,18 +1279,27 @@ class DigitScannerPageState extends LocalizedState<DigitScannerPage>
           width: MediaQuery.of(context).size.width,
           height: MediaQuery.of(context).size.height,
           color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
-          child: DetectorView(
-            cameraController: _cameraController,
-            cameras: _cameras,
-            title: localizations.translate(i18.scanner.barCodeScannerLabel),
-            customPaint: _customPaint,
-            text: _text,
-            onImage: processImage,
-            initialCameraLensDirection: _cameraLensDirection,
-            onCameraLensDirectionChanged: (value) =>
-                _cameraLensDirection = value,
-            onBackButtonPressed: _handleBackButtonPressed,
-          ),
+          child: kIsWeb
+              // Browser: camera via getUserMedia, decoded in the page.
+              ? WebScanView(
+                  title:
+                      localizations.translate(i18.scanner.barCodeScannerLabel),
+                  onDetected: processScannedText,
+                  onBackButtonPressed: _handleBackButtonPressed,
+                )
+              : DetectorView(
+                  cameraController: _cameraController,
+                  cameras: _cameras,
+                  title:
+                      localizations.translate(i18.scanner.barCodeScannerLabel),
+                  customPaint: _customPaint,
+                  text: _text,
+                  onImage: processImage,
+                  initialCameraLensDirection: _cameraLensDirection,
+                  onCameraLensDirectionChanged: (value) =>
+                      _cameraLensDirection = value,
+                  onBackButtonPressed: _handleBackButtonPressed,
+                ),
         ),
         Positioned(
           top: spacer1 * 1.5,
