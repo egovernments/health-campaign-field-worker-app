@@ -91,6 +91,182 @@ const _notHomeModules = {'PERMISSIONHANDLER', 'HOUSEHOLDSTRATEGY'};
 class AppHomePage extends StatelessWidget {
   const AppHomePage({super.key});
 
+  /// A tile for a module config (no role actions known).
+  Widget _configTile(BuildContext context, Map<String, dynamic> c) {
+    final name = (c['name'] ?? '').toString();
+    final tile = _tileFor(c);
+    final label = tr(context, tile.$2);
+    return _HomeItemCard(
+      icon: tile.$1,
+      // Unknown label key: show the module name instead.
+      label: label == tile.$2 && !_moduleTiles.containsKey(name.toUpperCase())
+          ? name
+          : label,
+      onPressed: () => _open(context, c),
+    );
+  }
+
+  /// The app's home cards (pages/home.dart _getItems: homeItemsMap in the
+  /// order of homeItemsLabel), kept when the label is one of the role's
+  /// actions; DB always. Module cards open the project's config for the
+  /// app's schema key. App pages the preview does not have still show, as
+  /// in the app, and say so when tapped.
+  List<Widget> _roleActionCards(BuildContext context, DigitAccount account,
+      List<Map<String, dynamic>> configs, bool isPolio) {
+    Map<String, dynamic>? configFor(List<String> names) => configs
+        .where((c) => names.contains('${c['name']}'.toUpperCase()))
+        .firstOrNull;
+    Widget module(IconData icon, String label, List<String> names) {
+      final c = configFor(names);
+      return _HomeItemCard(
+        icon: icon,
+        label: tr(context, label),
+        onPressed: c == null
+            ? () => showPreviewToast(
+                context, 'No ${names.first} config for this project.')
+            : () => _open(context, c),
+      );
+    }
+
+    Widget appOnly(IconData icon, String label) => _HomeItemCard(
+          icon: icon,
+          label: tr(context, label),
+          onPressed: () => showPreviewToast(
+              context, '${tr(context, label)}: not in the preview.',
+              error: false),
+        );
+
+    // (action label, card). Null card: not on this campaign's home.
+    final cards = <(String, Widget? Function())>[
+      (
+        'HOME_BENEFICIARY_LABEL',
+        () => module(
+            isPolio ? Icons.vaccines : Icons.all_inbox,
+            isPolio
+                ? 'HOME_POLIO_REGISTRATION_LABEL'
+                : 'HOME_BENEFICIARY_LABEL',
+            const ['REGISTRATION']),
+      ),
+      (
+        'HOME_TRANSIT_POST_LABEL',
+        () => appOnly(Icons.local_shipping_outlined, 'HOME_TRANSIT_POST_LABEL'),
+      ),
+      (
+        'HOME_CLOSE_HOUSEHOLD_LABEL',
+        () => module(
+            isPolio ? Icons.child_care : Icons.home,
+            isPolio
+                ? 'HOME_POLIO_MISSED_CHILDREN_LABEL'
+                : 'HOME_CLOSE_HOUSEHOLD_LABEL',
+            const ['CLOSEHOUSEHOLD', 'CLOSEDHOUSEHOLD', 'MISSEDCHILDREN']),
+      ),
+      (
+        'HOME_POLIO_LQA_DATA_COLLECTION_LABEL',
+        () => isPolio
+            ? module(Icons.checklist, 'HOME_POLIO_LQA_DATA_COLLECTION_LABEL',
+                const ['LQA'])
+            : null,
+      ),
+      (
+        'HOME_POLIO_INSIDE_MONITORING_LABEL',
+        () => isPolio
+            ? module(Icons.home_work, 'HOME_POLIO_INSIDE_MONITORING_LABEL',
+                const ['INSIDEMONITORING'])
+            : null,
+      ),
+      (
+        'HOME_MANAGE_STOCK_LABEL',
+        () => module(Icons.store_mall_directory, 'HOME_MANAGE_STOCK_LABEL',
+            isPolio ? const ['STOCK'] : const ['INVENTORY', 'STOCK']),
+      ),
+      (
+        'HOME_STOCK_RECONCILIATION_LABEL',
+        () => isPolio
+            ? null
+            : module(Icons.menu_book, 'HOME_STOCK_RECONCILIATION_LABEL',
+                const ['STOCKRECONCILIATION']),
+      ),
+      (
+        'MY_CHECK_LIST_LABEL',
+        () => appOnly(Icons.checklist, 'MY_CHECK_LIST_LABEL'),
+      ),
+      (
+        'HOME_FILE_COMPLAINT',
+        () => module(
+            Icons.announcement, 'HOME_FILE_COMPLAINT', const ['COMPLAINTS']),
+      ),
+      (
+        'HOME_SYNC_DATA_LABEL',
+        () => _HomeItemCard(
+              icon: Icons.sync_alt,
+              label: tr(context, 'HOME_SYNC_DATA_LABEL'),
+              onPressed: () => runManualSync(context),
+            ),
+      ),
+      (
+        'HOME_VIEW_REPORTS_LABEL',
+        () => isPolio
+            ? null
+            : module(Icons.announcement, 'HOME_VIEW_REPORTS_LABEL',
+                const ['STOCKREPORTS', 'INVENTORYREPORTS']),
+      ),
+      (
+        'HOME_BENEFICIARY_REFERRAL_LABEL',
+        () => module(Icons.supervised_user_circle_rounded,
+            'HOME_BENEFICIARY_REFERRAL_LABEL', const ['HFREFERRAL']),
+      ),
+      (
+        'HOME_MANAGE_ATTENDANCE_LABEL',
+        () => module(Icons.fingerprint_outlined, 'HOME_MANAGE_ATTENDANCE_LABEL',
+            const ['ATTENDANCE']),
+      ),
+      (
+        'HOME_DASHBOARD_LABEL',
+        () => appOnly(Icons.bar_chart_sharp, 'HOME_DASHBOARD_LABEL'),
+      ),
+      (
+        'HOME_BENEFICIARY_ID_LABEL',
+        () => _HomeItemCard(
+              icon: Icons.account_box,
+              label: tr(context, 'HOME_BENEFICIARY_ID_LABEL'),
+              onPressed: () =>
+                  context.router.push(const AppBeneficiaryIdRoute()),
+            ),
+      ),
+      (
+        'HOME_DATA_SHARE_LABEL',
+        () => appOnly(Icons.send, 'HOME_DATA_SHARE_LABEL'),
+      ),
+      (
+        'HOME_STOCK_SYNC_DATA_LABEL',
+        () => isPolio
+            ? null
+            : _HomeItemCard(
+                icon: Icons.sync_alt,
+                label: tr(context, 'HOME_STOCK_SYNC_DATA_LABEL'),
+                onPressed: () => runStockDownload(context),
+              ),
+      ),
+      (
+        'HOME_DB_LABEL',
+        () => _HomeItemCard(
+              icon: Icons.table_chart,
+              label: tr(context, 'HOME_DB_LABEL'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      DriftDbViewer(context.read<LocalSqlDataStore>()),
+                ),
+              ),
+            ),
+      ),
+    ];
+    return [
+      for (final (label, build) in cards)
+        if (label == 'HOME_DB_LABEL' || account.allows(label)) build(),
+    ].whereType<Widget>().toList();
+  }
+
   /// Like the app: a tile first asks to confirm the current boundary
   /// (CurrentBoundaryPage), which then opens the module.
   Future<void> _open(BuildContext context, Map<String, dynamic> config) async {
@@ -128,9 +304,7 @@ class AppHomePage extends StatelessWidget {
                 !_notHomeModules.contains(c['name']) &&
                 c['disabled'] != true &&
                 c['flows'] is List &&
-                (c['flows'] as List).isNotEmpty &&
-                // As the app: only modules in the role's actions.
-                account.allows(_tileFor(c).$2))
+                (c['flows'] as List).isNotEmpty)
             .toList();
         // After the modules, in the app's order: Sync data, Beneficiary ID
         // (download), Stock sync data (for the roles the app downloads stock
@@ -176,6 +350,15 @@ class AppHomePage extends StatelessWidget {
             ),
           ],
         ];
+        // As the app: with the role's actions known, the app's cards in its
+        // order, each shown when its label is one of the actions. Without
+        // them (console embed), a tile per config, then the app's extras.
+        final tiles = account.signedIn && account.roleActions != null
+            ? _roleActionCards(context, account, configs, isPolio)
+            : [
+                for (final c in configs) _configTile(context, c),
+                ...extraTiles,
+              ];
         return Scaffold(
           backgroundColor: theme.colorTheme.generic.background,
           body: SizedBox(
@@ -228,25 +411,8 @@ class AppHomePage extends StatelessWidget {
                       left: spacer2, right: spacer2, top: spacer2),
                   sliver: SliverGrid(
                     delegate: SliverChildBuilderDelegate(
-                      (context, i) {
-                        if (i >= configs.length) {
-                          return extraTiles[i - configs.length];
-                        }
-                        final c = configs[i];
-                        final name = (c['name'] ?? '').toString();
-                        final tile = _tileFor(c);
-                        final label = tr(context, tile.$2);
-                        return _HomeItemCard(
-                          icon: tile.$1,
-                          // Unknown label key: show the module name instead.
-                          label: label == tile.$2 &&
-                                  !_moduleTiles.containsKey(name.toUpperCase())
-                              ? name
-                              : label,
-                          onPressed: () => _open(context, c),
-                        );
-                      },
-                      childCount: configs.length + extraTiles.length,
+                      (context, i) => tiles[i],
+                      childCount: tiles.length,
                     ),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount:
