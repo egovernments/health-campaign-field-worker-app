@@ -256,8 +256,9 @@ class PreviewSync {
             context.read<LocalSqlDataStore>(), ServiceOpLogManager(PreviewIsar())),
       ];
 
-  static ({int maxSelection, List<Map> batchSizes, String? bandwidthPath})?
-      _downsyncSettings;
+  /// Per tenant: another login may be on another tenant.
+  static final _downsyncSettings = <String?,
+      ({int maxSelection, List<Map> batchSizes, String? bandwidthPath})>{};
 
   /// MDMS settings the app's boundary download uses: HCM.APP_CONFIG
   /// BOUNDARY_LAST_LEVEL_MAX_SELECTION (how many last-level boundaries can be
@@ -265,7 +266,7 @@ class PreviewSync {
   /// and the BANDWIDTH-CHECK path from HCM-SERVICE-REGISTRY.
   static Future<({int maxSelection, List<Map> batchSizes, String? bandwidthPath})>
       downsyncSettings(DigitAccount account) async {
-    final cached = _downsyncSettings;
+    final cached = _downsyncSettings[account.tenantId];
     if (cached != null) return cached;
     try {
       final res = await account.api().post<dynamic>(
@@ -298,7 +299,7 @@ class PreviewSync {
               const [];
       final bandwidth = registry
           .firstWhereOrNull((s) => s['service'] == 'BANDWIDTH-CHECK');
-      return _downsyncSettings = (
+      return _downsyncSettings[account.tenantId] = (
         maxSelection:
             (appConfig?['BOUNDARY_LAST_LEVEL_MAX_SELECTION'] as num?)?.toInt() ??
                 1,
@@ -355,21 +356,23 @@ class PreviewSync {
   /// What the app keeps per boundary in its Downsync table: where an
   /// unfinished download stopped (offset) and when the last full download
   /// finished (lastSyncedTime), so the next one fetches only changes.
-  static Future<({int offset, int? lastSyncedTime})> _downsyncState(
+  static Future<({int offset, int? lastSyncedTime, int? startedAt})>
+      _downsyncState(
       SharedPreferences prefs, String key) async {
     final raw = prefs.get(key);
     // Older previews kept only the time.
-    if (raw is int) return (offset: 0, lastSyncedTime: raw);
+    if (raw is int) return (offset: 0, lastSyncedTime: raw, startedAt: null);
     if (raw is String) {
       try {
         final m = jsonDecode(raw) as Map<String, dynamic>;
         return (
           offset: (m['offset'] as num?)?.toInt() ?? 0,
           lastSyncedTime: (m['lastSyncedTime'] as num?)?.toInt(),
+          startedAt: (m['startedAt'] as num?)?.toInt(),
         );
       } catch (_) {}
     }
-    return (offset: 0, lastSyncedTime: null);
+    return (offset: 0, lastSyncedTime: null, startedAt: null);
   }
 
   static Future<Map<String, dynamic>> _downsyncCall(
@@ -458,9 +461,10 @@ class PreviewSync {
     void Function(int index, String locality, int done, int total)?
         onProgress,
   }) async {
+    // Read before any await: the page may close while the download runs.
+    final locals = _beneficiaryRepositories(context);
     configure(tenantId: account.tenantId);
     final path = await _downsyncPath(account);
-    final locals = _beneficiaryRepositories(context);
     final types = locals.map((r) => r.type).toSet();
     final prefs = await SharedPreferences.getInstance();
     for (final (index, e) in counts.entries.indexed) {
@@ -469,7 +473,10 @@ class PreviewSync {
       final key = _downsyncKey(account, locality);
       final state = await _downsyncState(prefs, key);
       var offset = state.offset;
-      final startedAt = DateTime.now().millisecondsSinceEpoch;
+      // A resumed download keeps its first start time, so changes made
+      // while it was interrupted are fetched next time.
+      final startedAt = (offset > 0 ? state.startedAt : null) ??
+          DateTime.now().millisecondsSinceEpoch;
       onProgress?.call(index, locality, offset > total ? total : offset, total);
       while (offset < total) {
         final res = await _downsyncCall(account, path,
@@ -478,7 +485,8 @@ class PreviewSync {
             limit: batchSize,
             totalCount: total,
             lastSyncedTime: state.lastSyncedTime);
-        total = (res['DownsyncCriteria']?['totalCount'] as num?)?.toInt() ?? 0;
+        total =
+            (res['DownsyncCriteria']?['totalCount'] as num?)?.toInt() ?? total;
         // Write the sections the preview has a repository for; the mapper
         // throws on any other (e.g. UserActions, FaceAuthEvents).
         final writable = <String, dynamic>{};
@@ -504,6 +512,7 @@ class PreviewSync {
             jsonEncode({
               'offset': offset,
               'lastSyncedTime': state.lastSyncedTime,
+              'startedAt': startedAt,
             }));
         onProgress?.call(index, locality, offset > total ? total : offset, total);
         debugPrint('PreviewSync: $locality ${offset > total ? total : offset}/$total');
@@ -539,13 +548,13 @@ class PreviewSync {
     if (!account.signedIn || userId == null) {
       throw StateError('Sign in to download beneficiary IDs');
     }
+    final local = context
+        .read<LocalRepository<UniqueIdPoolModel, UniqueIdPoolSearchModel>>();
     final actions = (await actionMap(account))[DataModelType.uniqueId];
     if (actions == null) {
       throw StateError('No beneficiary ID service in the service registry');
     }
     final remote = UniqueIdPoolRemoteRepository(account.api(), actionMap: actions);
-    final local = context
-        .read<LocalRepository<UniqueIdPoolModel, UniqueIdPoolSearchModel>>();
     final deviceUuid = await _deviceUuid();
     var offset = 0;
     var total = 0;

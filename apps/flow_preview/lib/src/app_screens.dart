@@ -694,7 +694,19 @@ class _AppBoundaryPageState extends State<AppBoundaryPage> {
     super.initState();
     _loadBoundaryMessages();
     PreviewSync.downsyncSettings(_account).then((s) {
-      if (mounted) setState(() => _maxSelection = s.maxSelection);
+      if (!mounted) return;
+      setState(() {
+        _maxSelection = s.maxSelection;
+        // A last-level choice made before the setting arrived carries over
+        // to the multi-select instead of being lost.
+        final levels = _levels;
+        if (levels.isNotEmpty && _isMulti(levels.length - 1, levels)) {
+          final chosen = _selected.remove(levels.last);
+          if (chosen != null && _lastSelected.isEmpty) {
+            _lastSelected = [chosen];
+          }
+        }
+      });
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _autoSelect());
   }
@@ -858,7 +870,9 @@ class _AppBoundaryPageState extends State<AppBoundaryPage> {
         label: _t(context, '${_hierarchy}_${levels[i]}'),
         isRequired: true,
         child: MultiSelectDropDown<int>(
-          key: ValueKey('${levels[i]}-${_selected[levels[i - 1]]?.code}'),
+          // A one-level hierarchy has no parent level.
+          key: ValueKey(
+              '${levels[i]}-${i > 0 ? _selected[levels[i - 1]]?.code : ''}'),
           sentenceCaseEnabled: false,
           maxItems: _maxSelection,
           maxItemWarningCallback: () => _toast(
