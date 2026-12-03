@@ -14,6 +14,7 @@ import 'messages_loader.dart'
     show MessageServerSettings, fetchMessagesFor, fetchProjectConfigs, useDevProxy;
 import 'session.dart';
 import 'http.dart';
+import 'repositories.dart' show PreviewIsar;
 import 'browser_storage_stub.dart'
     if (dart.library.js_interop) 'browser_storage_web.dart' show isOnline;
 
@@ -345,10 +346,10 @@ class DigitAccount extends ChangeNotifier {
 
   /// Picks [p] and loads its boundary (code and name) the way the app does:
   /// boundary-relationships search for the project's boundary code in the
-  /// project's hierarchy.
+  /// project's hierarchy, saved to the local boundary table
+  /// (boundaryLocalRepository.bulkCreate in the app's ProjectBloc). Offline,
+  /// or when the search fails, the tree comes from that table instead.
   Future<void> selectProject(ProjectModel p) async {
-    // The same project again (a reopen starts at project selection): what
-    // was downloaded for it stays usable, as the app reads its local store.
     final same = project?.id == p.id;
     final savedTree = same ? boundaryTree : const <BoundaryModel>[];
     project = p;
@@ -357,17 +358,37 @@ class DigitAccount extends ChangeNotifier {
     boundary = null;
     boundaryTree = const [];
     final code = p.address?.boundary;
-    // As the app: online, fetch fresh; offline, use what was loaded.
-    if (!isOnline()) {
-      boundaryTree = savedTree;
-      boundary = savedTree.firstWhereOrNull((b) => b.code == code) ??
-          (code == null
-              ? null
-              : BoundaryModel(
-                  code: code,
-                  name: code,
-                  boundaryType: p.address?.boundaryType,
-                  tenantId: tenantId));
+    final online = isOnline();
+    if (code != null) {
+      List<BoundaryModel>? fetched;
+      if (online) {
+        try {
+          final repo = BoundaryRemoteRepository(_dio(),
+              actionMap: {ApiOperation.search: _boundarySearch});
+          fetched = await repo.search(BoundarySearchModel(
+            codes: code,
+            boundaryType: p.address?.boundaryType,
+            hierarchyType: hierarchy,
+            tenantId: tenantId,
+          ));
+          await _saveBoundaries(fetched);
+        } catch (e) {
+          debugPrint('Preview: boundary search failed: $e');
+        }
+      }
+      // As the app offline: what was downloaded for this project.
+      final tree = fetched ??
+          (savedTree.isNotEmpty ? savedTree : await _storedBoundaries(code));
+      boundaryTree = tree;
+      boundary = tree.firstWhereOrNull((b) => b.code == code) ??
+          tree.firstOrNull ??
+          BoundaryModel(
+              code: code,
+              name: code,
+              boundaryType: p.address?.boundaryType,
+              tenantId: tenantId);
+    }
+    if (!online) {
       if (!same) {
         projectConfigs = const [];
         configsError =
@@ -375,31 +396,6 @@ class DigitAccount extends ChangeNotifier {
       }
       notifyListeners();
       return;
-    }
-    if (code != null) {
-      try {
-        final repo = BoundaryRemoteRepository(_dio(),
-            actionMap: {ApiOperation.search: _boundarySearch});
-        final list = await repo.search(BoundarySearchModel(
-          codes: code,
-          boundaryType: p.address?.boundaryType,
-          hierarchyType: hierarchy,
-          tenantId: tenantId,
-        ));
-        boundaryTree = list;
-        boundary = list.firstWhereOrNull((b) => b.code == code) ??
-            list.firstOrNull;
-      } catch (e) {
-        debugPrint('Preview: boundary search failed: $e');
-        // A failing connection: fall back to what was loaded before.
-        boundaryTree = savedTree;
-        boundary = savedTree.firstWhereOrNull((b) => b.code == code);
-      }
-      boundary ??= BoundaryModel(
-          code: code,
-          name: code,
-          boundaryType: p.address?.boundaryType,
-          tenantId: tenantId);
     }
     notifyListeners();
     await loadProjectConfigs(keepOnError: same);
@@ -409,6 +405,34 @@ class DigitAccount extends ChangeNotifier {
     if (db != null && signedIn) {
       downloadProjectMasterData(_dio(), db, p, tenantId: tenantId)
           .then((_) => notifyListeners());
+    }
+  }
+
+  BoundaryLocalRepository? _boundaryStore() {
+    final db = sql;
+    return db == null
+        ? null
+        : BoundaryLocalRepository(db, BoundaryOpLogManager(PreviewIsar()));
+  }
+
+  /// The project's boundary tree into the local boundary table.
+  Future<void> _saveBoundaries(List<BoundaryModel> list) async {
+    if (list.isEmpty) return;
+    try {
+      await _boundaryStore()?.bulkCreate(list);
+    } catch (e) {
+      debugPrint('Preview: could not save boundaries: $e');
+    }
+  }
+
+  /// [code] and everything under it, from the local boundary table.
+  Future<List<BoundaryModel>> _storedBoundaries(String code) async {
+    try {
+      return await _boundaryStore()?.search(BoundarySearchModel(codes: code)) ??
+          const [];
+    } catch (e) {
+      debugPrint('Preview: could not read saved boundaries: $e');
+      return const [];
     }
   }
 
