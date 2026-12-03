@@ -67,3 +67,15 @@ Future<Map<String, String>> readConsoleConfig() async {
     return const {};
   }
 }
+
+/// Whether the browser has a network connection (navigator.onLine), the
+/// preview's version of the app's getIsConnected. False means certainly
+/// offline; true can still mean a connection that fails, which callers
+/// handle as an error.
+bool isOnline() {
+  try {
+    return web.window.navigator.onLine;
+  } catch (_) {
+    return true;
+  }
+}

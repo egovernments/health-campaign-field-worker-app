@@ -22,6 +22,8 @@ import 'embed/embed.dart';
 import 'launcher.dart';
 import 'localization.dart';
 import 'messages_loader.dart';
+import 'browser_storage_stub.dart'
+    if (dart.library.js_interop) 'browser_storage_web.dart' show isOnline;
 import 'router.dart';
 import 'sync/preview_sync.dart';
 import 'sync/sync_ui.dart';
@@ -78,6 +80,12 @@ class PreviewAppHeader extends StatelessWidget {
             label: _t(context, 'CORE_COMMON_LOGOUT'),
             prefixIcon: Icons.logout_outlined,
             onPressed: () {
+              // As the app: no logout offline, so the user is not locked
+              // out of the device's data until a connection comes back.
+              if (!isOnline()) {
+                _toast(context, _t(context, 'ERR_NOT_CONNECTED_TO_INTERNET'));
+                return;
+              }
               context.read<DigitAccount>().signOut();
               context.router.replaceAll([const AppLanguageRoute()]);
             },
@@ -768,11 +776,12 @@ class _AppBoundaryPageState extends State<AppBoundaryPage> {
     lowest ??= _account.boundary;
     if (lowest != null) _account.selectBoundary(lowest);
     final toDownload = multi ? _lastSelected : [if (lowest != null) lowest];
-    // As the app: a distributor downloads the chosen boundaries' data;
-    // others go straight on.
+    // As the app: a distributor who is online downloads the chosen
+    // boundaries' data; offline, or anyone else, goes straight on and works
+    // with what is already on the device.
     final distributor =
         _account.roles.any((r) => r['code'] == 'DISTRIBUTOR');
-    if (distributor && toDownload.isNotEmpty) {
+    if (distributor && toDownload.isNotEmpty && isOnline()) {
       runBoundaryDownload(context, toDownload, goHome: _continue);
     } else {
       _continue();

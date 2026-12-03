@@ -14,6 +14,8 @@ import 'messages_loader.dart'
     show MessageServerSettings, fetchMessagesFor, fetchProjectConfigs, useDevProxy;
 import 'session.dart';
 import 'http.dart';
+import 'browser_storage_stub.dart'
+    if (dart.library.js_interop) 'browser_storage_web.dart' show isOnline;
 
 /// A real DIGIT sign-in for the preview, so flows run with the user's actual
 /// project, project type (cycles, eligibility) and boundary, as on a phone.
@@ -345,12 +347,35 @@ class DigitAccount extends ChangeNotifier {
   /// boundary-relationships search for the project's boundary code in the
   /// project's hierarchy.
   Future<void> selectProject(ProjectModel p) async {
+    // The same project again (a reopen starts at project selection): what
+    // was downloaded for it stays usable, as the app reads its local store.
+    final same = project?.id == p.id;
+    final savedTree = same ? boundaryTree : const <BoundaryModel>[];
     project = p;
     final hierarchy = p.additionalDetails?.hierarchyType ?? hierarchyType;
     if (hierarchy != null) DigitDataModelSingleton().setHierarchyType(hierarchy);
     boundary = null;
     boundaryTree = const [];
     final code = p.address?.boundary;
+    // As the app: online, fetch fresh; offline, use what was loaded.
+    if (!isOnline()) {
+      boundaryTree = savedTree;
+      boundary = savedTree.firstWhereOrNull((b) => b.code == code) ??
+          (code == null
+              ? null
+              : BoundaryModel(
+                  code: code,
+                  name: code,
+                  boundaryType: p.address?.boundaryType,
+                  tenantId: tenantId));
+      if (!same) {
+        projectConfigs = const [];
+        configsError =
+            'Offline: this project\'s configs have not been downloaded yet.';
+      }
+      notifyListeners();
+      return;
+    }
     if (code != null) {
       try {
         final repo = BoundaryRemoteRepository(_dio(),
@@ -366,6 +391,9 @@ class DigitAccount extends ChangeNotifier {
             list.firstOrNull;
       } catch (e) {
         debugPrint('Preview: boundary search failed: $e');
+        // A failing connection: fall back to what was loaded before.
+        boundaryTree = savedTree;
+        boundary = savedTree.firstWhereOrNull((b) => b.code == code);
       }
       boundary ??= BoundaryModel(
           code: code,
@@ -374,7 +402,7 @@ class DigitAccount extends ChangeNotifier {
           tenantId: tenantId);
     }
     notifyListeners();
-    await loadProjectConfigs();
+    await loadProjectConfigs(keepOnError: same);
     // Facilities and products, for the stock, referral and delivery
     // components. Not awaited: the flows can open while it downloads.
     final db = sql;

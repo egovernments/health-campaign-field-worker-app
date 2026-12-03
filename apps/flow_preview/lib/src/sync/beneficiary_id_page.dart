@@ -21,6 +21,8 @@ import 'package:lottie/lottie.dart';
 import '../app_screens.dart' show PreviewAppHeader;
 import '../digit_account.dart';
 import '../localization.dart';
+import '../browser_storage_stub.dart'
+    if (dart.library.js_interop) '../browser_storage_web.dart' show isOnline;
 import '../messages_loader.dart'
     show MessageServerSettings, fetchMessages, lastMessagesLocale;
 import 'preview_sync.dart';
@@ -88,6 +90,43 @@ class _BeneficiaryIdPageState extends State<BeneficiaryIdPage> {
   }
 
   Future<void> _download() async {
+    // As the app's UniqueIdBloc noInternet state.
+    if (!isOnline()) {
+      final theme = Theme.of(context);
+      showCustomPopup(
+        context: context,
+        builder: (ctx) => Popup(
+          type: PopUpType.alert,
+          onCrossTap: () => Navigator.of(ctx).pop(),
+          title: _t(context, 'CORE_COMMON_NO_INTERNET'),
+          titleIcon: Icon(Icons.warning,
+              color: theme.colorTheme.alert.error, size: spacer8),
+          description: _t(context, 'NO_INTERNET_BENEFICIARY_IDS_TEXT'),
+          actions: [
+            DigitButton(
+              capitalizeLetters: false,
+              type: DigitButtonType.primary,
+              size: DigitButtonSize.large,
+              mainAxisSize: MainAxisSize.max,
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                _download();
+              },
+              label: _t(context, 'CORE_COMMON_DATA_SYNC_RETRY'),
+            ),
+            DigitButton(
+              capitalizeLetters: false,
+              type: DigitButtonType.secondary,
+              size: DigitButtonSize.large,
+              mainAxisSize: MainAxisSize.max,
+              onPressed: () => Navigator.of(ctx).pop(),
+              label: _t(context, 'CORE_COMMON_CLOSE'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     final account = context.read<DigitAccount>();
     final navigator = Navigator.of(context, rootNavigator: true);
     final progress = ValueNotifier<String?>(null);

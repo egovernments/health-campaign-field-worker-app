@@ -16,6 +16,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:digit_ui_components/widgets/atoms/digit_loader.dart';
 import 'package:lottie/lottie.dart';
 
+import '../browser_storage_stub.dart'
+    if (dart.library.js_interop) '../browser_storage_web.dart' show isOnline;
 import '../digit_account.dart';
 import '../localization.dart';
 import 'preview_sync.dart';
@@ -30,6 +32,25 @@ final syncChanges = ValueNotifier<int>(0);
 Future<void> runManualSync(BuildContext context) async {
   final account = context.read<DigitAccount>();
   final userId = account.userUuid ?? '';
+  // As the app's attemptSyncUp: no connection, no sync.
+  if (!isOnline()) {
+    showCustomPopup(
+      context: context,
+      builder: (ctx) => Popup(
+        title: _t(context, 'CORE_COMMON_CONNECTION_LABEL'),
+        description: _t(context, 'CORE_COMMON_CONNECTION_CONTENT'),
+        actions: [
+          DigitButton(
+            label: _t(context, 'CORE_COMMON_OK'),
+            onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+            type: DigitButtonType.primary,
+            size: DigitButtonSize.large,
+          ),
+        ],
+      ),
+    );
+    return;
+  }
   if (PreviewSync.pendingCount(userId) == 0) {
     await DigitSyncDialog.show(
       context,

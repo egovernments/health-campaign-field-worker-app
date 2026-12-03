@@ -5,6 +5,11 @@ import 'package:digit_ui_components/widgets/molecules/hamburger.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:digit_ui_components/digit_components.dart'
+    show Toast, ToastType;
+
+import 'browser_storage_stub.dart'
+    if (dart.library.js_interop) 'browser_storage_web.dart' show isOnline;
 import 'digit_account.dart';
 import 'embed/embed.dart';
 import 'localization.dart';
@@ -82,6 +87,13 @@ class AppShell extends StatelessWidget {
             logOutDigitButtonLabel: t('CORE_COMMON_LOGOUT'),
             onLogOut: () {
               Scaffold.of(drawerContext).closeDrawer();
+              // As the app: no logout offline.
+              if (!isEmbedded && !isOnline()) {
+                Toast.showToast(context,
+                    message: t('ERR_NOT_CONNECTED_TO_INTERNET'),
+                    type: ToastType.error);
+                return;
+              }
               account.signOut();
               if (isEmbedded) {
                 EmbedController.instance.reset();
