@@ -15,6 +15,8 @@ import 'package:flow_preview/src/embed/embed.dart';
 import 'package:flow_preview/src/core/ui.dart';
 import 'package:flow_preview/src/shell/router.dart';
 import 'package:flow_preview/src/sync/upload/sync_ui.dart';
+import 'package:flow_preview/src/sync/downsync/stock_downsync.dart';
+import 'package:flow_preview/src/sync/downsync/stock_download_dialogs.dart';
 import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 import 'package:digit_flow_builder/utils/utils.dart';
 import 'package:flow_preview/src/core/session.dart';
@@ -93,6 +95,40 @@ class AppHomePage extends StatelessWidget {
                 c['flows'] is List &&
                 (c['flows'] as List).isNotEmpty)
             .toList();
+        // After the modules, in the app's order: Sync data, Beneficiary ID
+        // (download), Stock sync data (for the roles the app downloads stock
+        // for) and DB (the local database's tables).
+        final extraTiles = <Widget>[
+          if (account.signedIn) ...[
+            _HomeItemCard(
+              icon: Icons.sync_alt,
+              label: tr(context, 'HOME_SYNC_DATA_LABEL'),
+              onPressed: () => runManualSync(context),
+            ),
+            _HomeItemCard(
+              icon: Icons.account_box,
+              label: tr(context, 'HOME_BENEFICIARY_ID_LABEL'),
+              onPressed: () =>
+                  context.router.push(const AppBeneficiaryIdRoute()),
+            ),
+            if (StockDownsync.hasStockRole(account))
+              _HomeItemCard(
+                icon: Icons.sync_alt,
+                label: tr(context, 'HOME_STOCK_SYNC_DATA_LABEL'),
+                onPressed: () => runStockDownload(context),
+              ),
+            _HomeItemCard(
+              icon: Icons.table_chart,
+              label: tr(context, 'HOME_DB_LABEL'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      DriftDbViewer(context.read<LocalSqlDataStore>()),
+                ),
+              ),
+            ),
+          ],
+        ];
         return Scaffold(
           backgroundColor: theme.colorTheme.generic.background,
           body: SizedBox(
@@ -137,35 +173,8 @@ class AppHomePage extends StatelessWidget {
                   sliver: SliverGrid(
                     delegate: SliverChildBuilderDelegate(
                       (context, i) {
-                        // Last tiles: Sync data, Beneficiary ID (download)
-                        // and DB (the local database's tables), as on the
-                        // app's home.
-                        if (i == configs.length + 2) {
-                          return _HomeItemCard(
-                            icon: Icons.table_chart,
-                            label: tr(context, 'HOME_DB_LABEL'),
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => DriftDbViewer(
-                                    context.read<LocalSqlDataStore>()),
-                              ),
-                            ),
-                          );
-                        }
-                        if (i == configs.length + 1) {
-                          return _HomeItemCard(
-                            icon: Icons.account_box,
-                            label: tr(context, 'HOME_BENEFICIARY_ID_LABEL'),
-                            onPressed: () => context.router
-                                .push(const AppBeneficiaryIdRoute()),
-                          );
-                        }
-                        if (i == configs.length) {
-                          return _HomeItemCard(
-                            icon: Icons.sync_alt,
-                            label: tr(context, 'HOME_SYNC_DATA_LABEL'),
-                            onPressed: () => runManualSync(context),
-                          );
+                        if (i >= configs.length) {
+                          return extraTiles[i - configs.length];
                         }
                         final c = configs[i];
                         final name = (c['name'] ?? '').toString();
@@ -182,7 +191,7 @@ class AppHomePage extends StatelessWidget {
                           onPressed: () => _open(context, c),
                         );
                       },
-                      childCount: configs.length + (account.signedIn ? 3 : 0),
+                      childCount: configs.length + extraTiles.length,
                     ),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount:

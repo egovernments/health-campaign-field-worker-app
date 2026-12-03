@@ -170,7 +170,7 @@ Future<void> _download(
     builder: (ctx) => Popup(title: '', additionalWidgets: [
       ValueListenableBuilder<(int, int)>(
         valueListenable: progress,
-        builder: (_, p, __) => _DownloadProgress(
+        builder: (_, p, __) => DownloadProgress(
           title: tr(context, 'DATA_DOWNLOAD_IN_PROGRESS'),
           done: p.$1,
           total: p.$2,
@@ -251,11 +251,11 @@ void _showDownloadFailed(
 }
 
 /// The app's DownloadProgressContent.
-class _DownloadProgress extends StatelessWidget {
+class DownloadProgress extends StatelessWidget {
   final String title;
   final int done, total;
 
-  const _DownloadProgress(
+  const DownloadProgress(
       {required this.title, required this.done, required this.total});
 
   @override

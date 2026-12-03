@@ -52,6 +52,12 @@ ALLOWED_PATHS = (
     "health-project/check/bandwidth",
     "project/check/bandwidth",
     "egov-mdms-service/v1/_search",
+    # Project master data (facilities, products) and the stock download.
+    "health-project/facility/v1/_search",
+    "facility/v1/_search",
+    "health-project/resource/v1/_search",
+    "product/variant/v1/_search",
+    "stock/v1/_search",
 )
 
 
