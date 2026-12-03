@@ -70,6 +70,10 @@ class FlowPreviewApp extends StatefulWidget {
 
 class _FlowPreviewAppState extends State<FlowPreviewApp> {
   final _router = PreviewRouter();
+
+  /// Built once: MaterialApp is rebuilt whenever messages arrive, and a new
+  /// config each time would re-apply the start page over where the user is.
+  late final _routerConfig = _router.config(deepLinkBuilder: _startLink);
   final _messages = PreviewMessages();
   late final DigitAccount _account = widget.account;
 
@@ -178,7 +182,7 @@ class _FlowPreviewAppState extends State<FlowPreviewApp> {
               locale: previewLocale,
               supportedLocales: const [previewLocale],
               localizationsDelegates: previewLocalizationDelegates(messages),
-              routerConfig: _router.config(deepLinkBuilder: _startLink),
+              routerConfig: _routerConfig,
               builder: (context, child) =>
                   PhoneFrame(child: AppShell(router: _router, child: child!)),
             ),

@@ -46,6 +46,12 @@ ALLOWED_PATHS = (
     "health-project/staff/v1/_search",
     "health-project/v1/_search",
     "boundary-service/boundary-relationships/_search",
+    # Beneficiary download after boundary selection (searches only) and its
+    # bandwidth ping; MDMS v1 for HCM.APP_CONFIG and the service registry.
+    "referralmanagement/beneficiary-downsync/v1/_get",
+    "health-project/check/bandwidth",
+    "project/check/bandwidth",
+    "egov-mdms-service/v1/_search",
 )
 
 

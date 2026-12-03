@@ -18,6 +18,7 @@ import 'package:digit_data_model/data/repositories/package_repository/remote/uni
 import 'package:digit_data_model/data_model.dart';
 import 'package:digit_data_model/models/entities/hf_referral.dart';
 import 'package:dio/dio.dart';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -255,83 +256,261 @@ class PreviewSync {
             context.read<LocalSqlDataStore>(), ServiceOpLogManager(PreviewIsar())),
       ];
 
-  /// Downloads the households and beneficiaries of the selected boundary
-  /// from the server, in batches, as the app's beneficiary download does.
-  /// After the first full download, only changes since then are fetched.
-  /// Returns the server's total.
-  static Future<int> downloadBeneficiaries(
-    BuildContext context,
-    DigitAccount account, {
-    int batchSize = 50,
-    void Function(int done, int total)? onProgress,
-  }) async {
-    final project = account.project;
-    final locality = account.boundary?.code;
-    if (!account.signedIn || project == null || locality == null) {
-      throw StateError('Sign in and choose a project and boundary first');
-    }
-    configure(tenantId: account.tenantId);
-    final path = (await actionMap(account))[DataModelType.downsync]
-        ?[ApiOperation.search];
-    if (path == null) throw StateError('No downsync path in the service registry');
-    final locals = _beneficiaryRepositories(context);
-    final dio = account.api();
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'preview.downsync.${project.id}.$locality';
-    final lastSyncedTime = prefs.getInt(key);
-    final startedAt = DateTime.now().millisecondsSinceEpoch;
+  static ({int maxSelection, List<Map> batchSizes, String? bandwidthPath})?
+      _downsyncSettings;
 
-    var offset = 0;
-    var total = 1;
-    while (offset < total) {
-      final res = await dio.post<dynamic>(
-        path,
-        queryParameters: {
-          'offset': offset,
-          'limit': batchSize,
-          'tenantId': account.tenantId,
-          'includeDeleted': true,
-        },
+  /// MDMS settings the app's boundary download uses: HCM.APP_CONFIG
+  /// BOUNDARY_LAST_LEVEL_MAX_SELECTION (how many last-level boundaries can be
+  /// picked; 1 when unset, as in the app), HCM.DOWNSYNC-BANDWIDTH_BATCH_SIZE
+  /// and the BANDWIDTH-CHECK path from HCM-SERVICE-REGISTRY.
+  static Future<({int maxSelection, List<Map> batchSizes, String? bandwidthPath})>
+      downsyncSettings(DigitAccount account) async {
+    final cached = _downsyncSettings;
+    if (cached != null) return cached;
+    try {
+      final res = await account.api().post<dynamic>(
+        '/egov-mdms-service/v1/_search',
         data: {
-          'DownsyncCriteria': {
-            'locality': locality,
-            'projectId': project.id,
-            'offset': offset,
-            'limit': batchSize,
+          'MdmsCriteria': {
             'tenantId': account.tenantId,
-            'isDeleted': true,
-            if (lastSyncedTime != null) 'lastSyncedTime': lastSyncedTime,
+            'moduleDetails': [
+              {
+                'moduleName': 'HCM',
+                'masterDetails': [
+                  {'name': 'APP_CONFIG'},
+                  {'name': 'DOWNSYNC-BANDWIDTH_BATCH_SIZE'},
+                ],
+              },
+              {
+                'moduleName': 'HCM-SERVICE-REGISTRY',
+                'masterDetails': [
+                  {'name': 'serviceRegistry'}
+                ],
+              },
+            ],
           },
         },
       );
-      final downsync = res.data?['Downsync'];
-      if (downsync is! Map<String, dynamic>) {
-        throw StateError('Unexpected download response');
-      }
-      total = (downsync['DownsyncCriteria']?['totalCount'] as num?)?.toInt() ?? 0;
-      // Write the sections the preview has a repository for; the mapper
-      // throws on any other (e.g. UserActions, FaceAuthEvents).
-      final types = locals.map((r) => r.type).toSet();
-      final writable = <String, dynamic>{};
-      for (final e in downsync.entries) {
-        if (e.key == 'DownsyncCriteria') continue;
-        DataModelType? type;
-        try {
-          type = DataModels.getDataModelForEntityName(e.key);
-        } catch (_) {}
-        if (type != null && types.contains(type)) {
-          writable[e.key] = e.value;
-        } else if (e.value is List && (e.value as List).isNotEmpty) {
-          debugPrint('PreviewSync: skipped ${(e.value as List).length} ${e.key}');
-        }
-      }
-      await SyncServiceSingleton().entityMapper?.writeToEntityDB(writable, locals);
-      offset += batchSize;
-      onProgress?.call(offset > total ? total : offset, total);
-      debugPrint('PreviewSync: downloaded ${offset > total ? total : offset}/$total');
+      final mdms = res.data?['MdmsRes'] as Map? ?? const {};
+      final appConfig = (mdms['HCM']?['APP_CONFIG'] as List?)?.firstOrNull;
+      final registry =
+          (mdms['HCM-SERVICE-REGISTRY']?['serviceRegistry'] as List?) ??
+              const [];
+      final bandwidth = registry
+          .firstWhereOrNull((s) => s['service'] == 'BANDWIDTH-CHECK');
+      return _downsyncSettings = (
+        maxSelection:
+            (appConfig?['BOUNDARY_LAST_LEVEL_MAX_SELECTION'] as num?)?.toInt() ??
+                1,
+        batchSizes: [
+          for (final b in (mdms['HCM']?['DOWNSYNC-BANDWIDTH_BATCH_SIZE']
+                  as List? ??
+              const []))
+            b as Map
+        ],
+        bandwidthPath:
+            (bandwidth?['actions'] as List?)?.firstOrNull?['path'] as String?,
+      );
+    } catch (e) {
+      debugPrint('PreviewSync: no download settings: $e');
+      return (maxSelection: 1, batchSizes: const <Map>[], bandwidthPath: null);
     }
-    await prefs.setInt(key, startedAt);
-    return total;
+  }
+
+  /// The batch size for this connection, as the app's
+  /// DownSyncGetBatchSizeEvent: time a small request to the bandwidth check,
+  /// then pick from DOWNSYNC-BANDWIDTH_BATCH_SIZE (getBatchSizeToBandwidth).
+  /// 100 when there is no configuration, as in the app.
+  static Future<int> downsyncBatchSize(DigitAccount account) async {
+    final s = await downsyncSettings(account);
+    if (s.batchSizes.isEmpty || s.bandwidthPath == null) return 100;
+    final started = DateTime.now();
+    await account.api().post<dynamic>(
+      s.bandwidthPath!,
+      queryParameters: {'tenantId': account.tenantId},
+      data: {
+        'data': [
+          for (var i = 0; i < 10; i++)
+            {'id': i, 'name': 'bandwidth check', 'value': 'x' * 160}
+        ],
+      },
+    );
+    final seconds =
+        DateTime.now().difference(started).inMilliseconds / 1000;
+    final speed = (800 / (seconds <= 0 ? 0.001 : seconds)) / 1000;
+    int size(Map b) => (b['BATCH_SIZE'] as num).toInt();
+    num min(Map b) => b['MIN_RANGE'] as num;
+    num max(Map b) => b['MAX_RANGE'] as num;
+    final match = s.batchSizes
+        .firstWhereOrNull((b) => speed >= min(b) && speed <= max(b));
+    if (match != null) return size(match);
+    final sorted = [...s.batchSizes]..sort((a, b) => max(a).compareTo(max(b)));
+    if (speed >= max(sorted.last)) return size(sorted.last);
+    return size(sorted.first);
+  }
+
+  static String _downsyncKey(DigitAccount account, String locality) =>
+      'preview.downsync.${account.project?.id}.$locality';
+
+  /// What the app keeps per boundary in its Downsync table: where an
+  /// unfinished download stopped (offset) and when the last full download
+  /// finished (lastSyncedTime), so the next one fetches only changes.
+  static Future<({int offset, int? lastSyncedTime})> _downsyncState(
+      SharedPreferences prefs, String key) async {
+    final raw = prefs.get(key);
+    // Older previews kept only the time.
+    if (raw is int) return (offset: 0, lastSyncedTime: raw);
+    if (raw is String) {
+      try {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        return (
+          offset: (m['offset'] as num?)?.toInt() ?? 0,
+          lastSyncedTime: (m['lastSyncedTime'] as num?)?.toInt(),
+        );
+      } catch (_) {}
+    }
+    return (offset: 0, lastSyncedTime: null);
+  }
+
+  static Future<Map<String, dynamic>> _downsyncCall(
+    DigitAccount account,
+    String path, {
+    required String locality,
+    required int offset,
+    required int limit,
+    int? lastSyncedTime,
+    int? totalCount,
+  }) async {
+    final res = await account.api().post<dynamic>(
+      path,
+      queryParameters: {
+        'offset': offset,
+        'limit': limit,
+        'tenantId': account.tenantId,
+        'includeDeleted': true,
+      },
+      data: {
+        'DownsyncCriteria': {
+          'locality': locality,
+          'projectId': account.project!.id,
+          'offset': offset,
+          'limit': limit,
+          'tenantId': account.tenantId,
+          'isDeleted': true,
+          if (totalCount != null) 'totalCount': totalCount,
+          if (lastSyncedTime != null) 'lastSyncedTime': lastSyncedTime,
+        },
+      },
+    );
+    final downsync = res.data?['Downsync'];
+    if (downsync is! Map<String, dynamic>) {
+      throw StateError('Unexpected download response');
+    }
+    return downsync;
+  }
+
+  static Future<String> _downsyncPath(DigitAccount account) async {
+    final path = (await actionMap(account))[DataModelType.downsync]
+        ?[ApiOperation.search];
+    if (path == null) {
+      throw StateError('No downsync path in the service registry');
+    }
+    return path;
+  }
+
+  /// How many records each boundary has to download (new or changed since
+  /// its last download), as the app's DownSyncAllBoundariesEvent: a call with
+  /// limit 0 per boundary. Boundaries with nothing are left out.
+  static Future<Map<String, int>> downsyncCounts(
+      DigitAccount account, List<String> localities) async {
+    if (!account.signedIn || account.project == null) {
+      throw StateError('Sign in and choose a project first');
+    }
+    configure(tenantId: account.tenantId);
+    final path = await _downsyncPath(account);
+    final prefs = await SharedPreferences.getInstance();
+    final counts = <String, int>{};
+    for (final locality in localities) {
+      final state = await _downsyncState(prefs, _downsyncKey(account, locality));
+      final res = await _downsyncCall(account, path,
+          locality: locality,
+          offset: state.offset,
+          limit: 0,
+          lastSyncedTime: state.lastSyncedTime);
+      final count =
+          (res['DownsyncCriteria']?['totalCount'] as num?)?.toInt() ?? 0;
+      if (count > 0) counts[locality] = count;
+    }
+    return counts;
+  }
+
+  /// Downloads the households, members, beneficiaries, tasks, referrals and
+  /// surveys of each boundary in [counts], in batches, into the browser's
+  /// database, as the app's DownSyncDownloadAllEvent. An interrupted download
+  /// continues where it stopped; a finished one records the time so the next
+  /// download fetches only changes. [onProgress] gets the boundary index,
+  /// its code, and records done / total for that boundary.
+  static Future<void> downloadBoundaries(
+    BuildContext context,
+    DigitAccount account,
+    Map<String, int> counts, {
+    required int batchSize,
+    void Function(int index, String locality, int done, int total)?
+        onProgress,
+  }) async {
+    configure(tenantId: account.tenantId);
+    final path = await _downsyncPath(account);
+    final locals = _beneficiaryRepositories(context);
+    final types = locals.map((r) => r.type).toSet();
+    final prefs = await SharedPreferences.getInstance();
+    for (final (index, e) in counts.entries.indexed) {
+      final locality = e.key;
+      var total = e.value;
+      final key = _downsyncKey(account, locality);
+      final state = await _downsyncState(prefs, key);
+      var offset = state.offset;
+      final startedAt = DateTime.now().millisecondsSinceEpoch;
+      onProgress?.call(index, locality, offset > total ? total : offset, total);
+      while (offset < total) {
+        final res = await _downsyncCall(account, path,
+            locality: locality,
+            offset: offset,
+            limit: batchSize,
+            totalCount: total,
+            lastSyncedTime: state.lastSyncedTime);
+        total = (res['DownsyncCriteria']?['totalCount'] as num?)?.toInt() ?? 0;
+        // Write the sections the preview has a repository for; the mapper
+        // throws on any other (e.g. UserActions, FaceAuthEvents).
+        final writable = <String, dynamic>{};
+        for (final s in res.entries) {
+          if (s.key == 'DownsyncCriteria') continue;
+          DataModelType? type;
+          try {
+            type = DataModels.getDataModelForEntityName(s.key);
+          } catch (_) {}
+          if (type != null && types.contains(type)) {
+            writable[s.key] = s.value;
+          } else if (s.value is List && (s.value as List).isNotEmpty) {
+            debugPrint(
+                'PreviewSync: skipped ${(s.value as List).length} ${s.key}');
+          }
+        }
+        await SyncServiceSingleton()
+            .entityMapper
+            ?.writeToEntityDB(writable, locals);
+        offset += batchSize;
+        await prefs.setString(
+            key,
+            jsonEncode({
+              'offset': offset,
+              'lastSyncedTime': state.lastSyncedTime,
+            }));
+        onProgress?.call(index, locality, offset > total ? total : offset, total);
+        debugPrint('PreviewSync: $locality ${offset > total ? total : offset}/$total');
+      }
+      await prefs.setString(
+          key, jsonEncode({'offset': 0, 'lastSyncedTime': startedAt}));
+    }
   }
 
   /// A stable id for this browser, sent as the device to the ID service.

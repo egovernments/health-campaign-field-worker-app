@@ -22,6 +22,7 @@ import 'launcher.dart';
 import 'localization.dart';
 import 'messages_loader.dart';
 import 'router.dart';
+import 'sync/preview_sync.dart';
 import 'sync/sync_ui.dart';
 import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 import 'package:digit_flow_builder/utils/utils.dart';
@@ -614,8 +615,11 @@ class _HomeItemCard extends StatelessWidget {
 /// "Choose boundaries" with one required dropdown per hierarchy level, each
 /// listing the boundaries under the level above, labelled
 /// `<HIERARCHY>_<level>`, names translated from their codes; Submit sets the
-/// lowest choice as the working boundary. (The app's beneficiary download and
-/// sync dialogs on this screen are not part of the preview.)
+/// lowest choice as the working boundary. The last level takes up to
+/// BOUNDARY_LAST_LEVEL_MAX_SELECTION boundaries (MDMS HCM.APP_CONFIG; 1 when
+/// unset), as in the app. On Submit, a distributor downloads the
+/// beneficiaries of the chosen boundaries, with the app's dialogs
+/// (sync/sync_ui.dart runBoundaryDownload).
 class AppBoundaryPage extends StatefulWidget {
   const AppBoundaryPage({super.key});
 
@@ -625,6 +629,9 @@ class AppBoundaryPage extends StatefulWidget {
 
 class _AppBoundaryPageState extends State<AppBoundaryPage> {
   final Map<String, BoundaryModel> _selected = {};
+  /// The last level's choices when more than one can be picked.
+  List<BoundaryModel> _lastSelected = [];
+  int _maxSelection = 1;
   bool _submitted = false;
 
   DigitAccount get _account => context.read<DigitAccount>();
@@ -664,11 +671,22 @@ class _AppBoundaryPageState extends State<AppBoundaryPage> {
   void initState() {
     super.initState();
     _loadBoundaryMessages();
+    PreviewSync.downsyncSettings(_account).then((s) {
+      if (mounted) setState(() => _maxSelection = s.maxSelection);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _autoSelect());
   }
 
-  /// Boundary names and level labels live in hcm-boundary-<hierarchy>, which
-  /// the app loads with every module.
+  /// The last level is a multi-select when it offers more than one boundary
+  /// and more than one may be picked.
+  bool _isMulti(int index, List<String> levels) =>
+      index == levels.length - 1 &&
+      _maxSelection > 1 &&
+      _itemsFor(index, levels).length > 1;
+
+  /// Boundary names and level labels live in hcm-boundary-<hierarchy>, and
+  /// the download dialogs' texts in hcm-common and hcm-beneficiary, which the
+  /// app loads with every module.
   Future<void> _loadBoundaryMessages() async {
     final store = context.read<PreviewMessages>();
     try {
@@ -677,7 +695,8 @@ class _AppBoundaryPageState extends State<AppBoundaryPage> {
         host: s.host,
         tenantId: _account.tenantId ?? s.tenant,
         locale: lastMessagesLocale ?? s.locale,
-        modules: 'hcm-boundary-${_hierarchy.toLowerCase()}',
+        modules: 'hcm-common,hcm-beneficiary,'
+            'hcm-boundary-${_hierarchy.toLowerCase()}',
       ));
     } catch (_) {
       // Names fall back to codes.
@@ -707,6 +726,7 @@ class _AppBoundaryPageState extends State<AppBoundaryPage> {
       for (var i = index + 1; i < levels.length; i++) {
         _selected.remove(levels[i]);
       }
+      _lastSelected = [];
     });
     _autoSelect();
   }
@@ -715,7 +735,9 @@ class _AppBoundaryPageState extends State<AppBoundaryPage> {
     setState(() => _submitted = true);
     final missing = [
       for (var i = 0; i < levels.length; i++)
-        if (!_selected.containsKey(levels[i]) &&
+        if (!(_isMulti(i, levels)
+                ? _lastSelected.isNotEmpty
+                : _selected.containsKey(levels[i])) &&
             _itemsFor(i, levels).isNotEmpty)
           levels[i]
     ];
@@ -723,11 +745,28 @@ class _AppBoundaryPageState extends State<AppBoundaryPage> {
       _toast(context, _t(context, 'CORE_COMMON_REQUIRED'));
       return;
     }
+    final multi = levels.isNotEmpty && _isMulti(levels.length - 1, levels);
     BoundaryModel? lowest;
     for (final l in levels) {
       lowest = _selected[l] ?? lowest;
     }
+    if (multi) lowest = _lastSelected.first;
+    lowest ??= _account.boundary;
     if (lowest != null) _account.selectBoundary(lowest);
+    final toDownload = multi ? _lastSelected : [if (lowest != null) lowest];
+    // As the app: a distributor downloads the chosen boundaries' data;
+    // others go straight on.
+    final distributor =
+        _account.roles.any((r) => r['code'] == 'DISTRIBUTOR');
+    if (distributor && toDownload.isNotEmpty) {
+      runBoundaryDownload(context, toDownload, goHome: _continue);
+    } else {
+      _continue();
+    }
+  }
+
+  void _continue() {
+    if (!mounted) return;
     // Opened from "Choose another boundary": go back to it. Otherwise this is
     // the step after project selection: go home.
     if (context.router.canPop()) {
@@ -790,6 +829,38 @@ class _AppBoundaryPageState extends State<AppBoundaryPage> {
     final selected = _selected[levels[i]];
     final disabled = i != 0 && _selected[levels[i - 1]] == null;
     String name(BoundaryModel b) => _t(context, b.code ?? '');
+    if (_isMulti(i, levels)) {
+      return LabeledField(
+        capitalizedFirstLetter: false,
+        label: _t(context, '${_hierarchy}_${levels[i]}'),
+        isRequired: true,
+        child: MultiSelectDropDown<int>(
+          key: ValueKey('${levels[i]}-${_selected[levels[i - 1]]?.code}'),
+          sentenceCaseEnabled: false,
+          maxItems: _maxSelection,
+          maxItemWarningCallback: () => _toast(
+              context, _t(context, 'CORE_COMMON_MAX_BOUNDARY_SELECTION_REACHED'),
+              error: false),
+          isDisabled: disabled,
+          emptyItemText: _t(context, 'CORE_COMMON_NO_MATCH_FOUND'),
+          errorMessage: _submitted && _lastSelected.isEmpty
+              ? _t(context, 'CORE_COMMON_REQUIRED')
+              : null,
+          options: [
+            for (final b in items)
+              DropdownItem(name: name(b), code: b.code ?? ''),
+          ],
+          initialOptions: [
+            for (final b in _lastSelected)
+              DropdownItem(name: name(b), code: b.code ?? ''),
+          ],
+          onOptionSelected: (values) => setState(() => _lastSelected = [
+                for (final v in values)
+                  items.firstWhere((e) => e.code == v.code),
+              ]),
+        ),
+      );
+    }
     return LabeledField(
       capitalizedFirstLetter: false,
       label: _t(context, '${_hierarchy}_${levels[i]}'),
