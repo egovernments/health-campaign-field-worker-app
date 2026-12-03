@@ -6,18 +6,19 @@ typedef TelemetryProperties = Map<String, Object>;
 /// Adapter for one telemetry tool (PostHog, Countly, Firebase, ...).
 ///
 /// This is the only part that changes when the tool changes: write one class
-/// that implements it, and pass it to `DigitTelemetry.initialize`. Policy,
-/// privacy checks, identity and navigation tracking live in `DigitTelemetry`
-/// and work with every provider.
+/// that implements it, and pass it to `DigitTelemetry.initialize`. Rules,
+/// privacy checks, identity and screen tracking live in the package
+/// (`TrackingPolicy`, `TelemetrySender`, `ScreenTracker`) and work with every
+/// provider.
 ///
 /// Implementations only translate calls to their SDK. They may throw;
-/// `DigitTelemetry` catches every error so telemetry never breaks the app.
+/// `TelemetrySender` catches every error so telemetry never breaks the app.
 abstract class TelemetryProvider {
   /// Short name used in logs, e.g. `posthog`.
   String get name;
 
   /// Whether the provider has what it needs to run (e.g. host and key).
-  /// When false, `DigitTelemetry` never starts it.
+  /// When false, `TelemetrySender` never starts it.
   bool get isConfigured;
 
   /// Starts sending. Called once per start; may be called again after [stop].

@@ -18,7 +18,11 @@ enum TrackCapability {
   backNavigation('backNavigation'),
 
   /// The time spent on the screen that was left, sent with each step.
-  timeOnScreen('timeOnScreen');
+  timeOnScreen('timeOnScreen'),
+
+  /// A tap on a widget whose config switches tracking on. This is the
+  /// module's master switch: without it no tap in the module is sent.
+  actions('actions');
 
   const TrackCapability(this.key);
 
@@ -33,7 +37,19 @@ class TrackingPolicy {
     this.capabilities = const {},
     this.includeScreens = const ['*'],
     this.excludeScreens = const [],
+    this.screenContext = const [],
   });
+
+  final bool enabled;
+
+  /// Module keys (e.g. `AEFI`) that are tracked. `*` tracks every module.
+  final List<String> modules;
+
+  final Set<TrackCapability> capabilities;
+
+  /// Screen key patterns that are tracked. An exclude match wins.
+  final List<String> includeScreens;
+  final List<String> excludeScreens;
 
   /// Nothing is tracked.
   static const off = TrackingPolicy(enabled: false);
@@ -44,7 +60,8 @@ class TrackingPolicy {
   ///   "enabled": true,
   ///   "modules": ["AEFI"],
   ///   "track": ["screens", "navigation", "backNavigation", "timeOnScreen"],
-  ///   "screens": { "include": ["*"], "exclude": [] }
+  ///   "screens": { "include": ["*"], "exclude": [] },
+  ///   "screenContext": ["purpose"]
   /// }
   /// ```
   /// Anything missing or malformed counts as off.
@@ -64,19 +81,32 @@ class TrackingPolicy {
       includeScreens:
           screens is Map ? strings(screens['include']) : const ['*'],
       excludeScreens: screens is Map ? strings(screens['exclude']) : const [],
+      screenContext: strings(json['screenContext']),
     );
   }
 
-  final bool enabled;
+  /// Reads the `analytics` block of one module's flow config, which has no
+  /// `modules` key because it belongs to [module]:
+  /// ```json
+  /// "analytics": {
+  ///   "enabled": true,
+  ///   "track": ["screens", "navigation", "backNavigation", "timeOnScreen"],
+  ///   "screenContext": ["purpose"]
+  /// }
+  /// ```
+  /// A missing block means the module is not tracked.
+  factory TrackingPolicy.forModule(String module, Object? json) {
+    if (json is! Map) return off;
+    return TrackingPolicy.fromJson({
+      ...Map<String, dynamic>.from(json),
+      'modules': [module],
+    });
+  }
 
-  /// Module keys (e.g. `AEFI`) that are tracked. `*` tracks every module.
-  final List<String> modules;
-
-  final Set<TrackCapability> capabilities;
-
-  /// Screen key patterns that are tracked. An exclude match wins.
-  final List<String> includeScreens;
-  final List<String> excludeScreens;
+  /// Navigation params copied onto each screen view, e.g. `purpose`, so one
+  /// screen opened for different jobs can be told apart. Only text, number
+  /// and true/false values are copied.
+  final List<String> screenContext;
 
   /// Whether anything is tracked for [module].
   bool tracksModule(String? module) =>

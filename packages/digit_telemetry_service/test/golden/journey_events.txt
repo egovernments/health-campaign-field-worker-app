@@ -1,0 +1,39 @@
+start
+register {"app_env":"qa","app_version":"1.0.0","tenant_id":"mz"}
+capture app_started {"seconds":3}
+screen LanguageSelectionRoute {"module":"APP","screen":"LanguageSelectionRoute"}
+screen LoginRoute {"module":"APP","screen":"LoginRoute"}
+identify user-uuid-1 {"roles":"DISTRIBUTOR, REGISTRAR"}
+screen ProjectSelectionRoute {"module":"APP","screen":"ProjectSelectionRoute"}
+screen HomeRoute {"module":"APP","screen":"HomeRoute"}
+screen HomeRoute {"module":"APP","screen":"HomeRoute"}
+screen CurrentBoundaryRoute {"module":"APP","screen":"CurrentBoundaryRoute"}
+screen searchBeneficiary {"module":"HOUSEHOLDSTRATEGY","screen":"searchBeneficiary"}
+capture action {"action_types":"NAVIGATION","module":"HOUSEHOLDSTRATEGY","popup":"none","screen":"searchBeneficiary","widget":"registerBeneficiary","widget_type":"button"}
+capture navigated {"direction":"forward","from":"searchBeneficiary","module":"HOUSEHOLDSTRATEGY","seconds_on_screen":"N","to":"HOUSEHOLD/beneficiaryLocation"}
+screen HOUSEHOLD/beneficiaryLocation {"module":"HOUSEHOLDSTRATEGY","purpose":"register_household","screen":"HOUSEHOLD/beneficiaryLocation"}
+capture navigated {"direction":"forward","from":"HOUSEHOLD/beneficiaryLocation","module":"HOUSEHOLDSTRATEGY","seconds_on_screen":"N","to":"HOUSEHOLD/householdDetails"}
+screen HOUSEHOLD/householdDetails {"module":"HOUSEHOLDSTRATEGY","purpose":"register_household","screen":"HOUSEHOLD/householdDetails"}
+capture navigated {"direction":"back","from":"HOUSEHOLD/householdDetails","module":"HOUSEHOLDSTRATEGY","seconds_on_screen":"N","to":"HOUSEHOLD/beneficiaryLocation"}
+screen HOUSEHOLD/beneficiaryLocation {"module":"HOUSEHOLDSTRATEGY","purpose":"register_household","screen":"HOUSEHOLD/beneficiaryLocation"}
+capture navigated {"direction":"forward","from":"HOUSEHOLD/beneficiaryLocation","module":"HOUSEHOLDSTRATEGY","seconds_on_screen":"N","to":"HOUSEHOLD/householdDetails"}
+screen HOUSEHOLD/householdDetails {"module":"HOUSEHOLDSTRATEGY","purpose":"register_household","screen":"HOUSEHOLD/householdDetails"}
+capture navigated {"direction":"forward","from":"HOUSEHOLD/householdDetails","module":"HOUSEHOLDSTRATEGY","seconds_on_screen":"N","to":"HOUSEHOLD/beneficiaryDetails"}
+screen HOUSEHOLD/beneficiaryDetails {"module":"HOUSEHOLDSTRATEGY","purpose":"register_household","screen":"HOUSEHOLD/beneficiaryDetails"}
+capture navigated {"direction":"forward","from":"HOUSEHOLD/beneficiaryDetails","module":"HOUSEHOLDSTRATEGY","seconds_on_screen":"N","to":"householdOverview"}
+screen householdOverview {"module":"HOUSEHOLDSTRATEGY","screen":"householdOverview"}
+capture action {"action_types":"CLOSE_POPUP,NAVIGATE_TO_BENEFICIARY_ID_DOWN_SYNC","module":"HOUSEHOLDSTRATEGY","popup":"low_ids","screen":"householdOverview","widget":"download_beneficiary_id","widget_type":"button"}
+capture action {"module":"HOUSEHOLDSTRATEGY","screen":"householdOverview","widget":"untrackedButAllowed","widget_type":"card"}
+capture navigated {"direction":"forward","from":"householdOverview","module":"HOUSEHOLDSTRATEGY","seconds_on_screen":"N","to":"ADD_MEMBER/beneficiaryDetails"}
+screen ADD_MEMBER/beneficiaryDetails {"module":"HOUSEHOLDSTRATEGY","purpose":"add_member","screen":"ADD_MEMBER/beneficiaryDetails"}
+capture navigated {"direction":"back","from":"ADD_MEMBER/beneficiaryDetails","module":"HOUSEHOLDSTRATEGY","seconds_on_screen":"N","to":"householdOverview"}
+screen householdOverview {"module":"HOUSEHOLDSTRATEGY","screen":"householdOverview"}
+capture navigated {"direction":"back","from":"householdOverview","module":"HOUSEHOLDSTRATEGY","seconds_on_screen":"N","to":"HOME"}
+screen HomeRoute {"module":"APP","screen":"HomeRoute"}
+stop
+start
+register {"app_env":"qa","app_version":"1.0.0","tenant_id":"mz"}
+identify user-uuid-1 {"roles":"DISTRIBUTOR, REGISTRAR"}
+screen HomeRoute {"module":"APP","screen":"HomeRoute"}
+reset
+screen LoginRoute {"module":"APP","screen":"LoginRoute"}

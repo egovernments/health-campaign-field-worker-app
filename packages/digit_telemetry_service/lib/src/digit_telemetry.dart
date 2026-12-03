@@ -1,59 +1,47 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
+import 'screen_tracker.dart';
 import 'telemetry_provider.dart';
+import 'telemetry_route_observer.dart';
+import 'telemetry_sender.dart';
+import 'tracking_policy.dart';
 
-/// The telemetry API the app uses. It never names a telemetry tool.
+/// The front door to telemetry: the only class app code calls.
 ///
-/// Rules for every implementation:
-/// - Calls never throw. Telemetry must not break a user action.
-/// - Calls made while stopped are dropped, except [identify] and
-///   [setSuperProperties], which are remembered and applied on [start].
-/// - Property values are labels only (module, screen, label key, counts).
-///   Never pass beneficiary IDs, names, phone numbers or typed form values.
-abstract class TelemetryService {
-  /// Whether events are being sent right now: configured and started.
-  bool get isEnabled;
-
-  /// Starts sending events. Calling it again while started does nothing.
-  Future<void> start();
-
-  /// Stops sending events.
-  Future<void> stop();
-
-  /// Ties the following events to the logged-in user. [userId] must be an
-  /// opaque ID (the user UUID), never a name or phone number.
-  Future<void> identify(String userId, {TelemetryProperties? properties});
-
-  /// Forgets the current user. Called on logout.
-  Future<void> reset();
-
-  /// Records that [name] is now the screen on top.
-  Future<void> screen(String name, {TelemetryProperties? properties});
-
-  /// Records one occurrence of [event].
-  Future<void> track(String event, {TelemetryProperties? properties});
-
-  /// Adds [properties] to every later event, e.g. campaign and tenant.
-  /// Keys already set are overwritten; other keys are kept.
-  Future<void> setSuperProperties(TelemetryProperties properties);
-}
-
-/// [TelemetryService] that sends through an [TelemetryProvider].
+/// Reach it from anywhere, no `BuildContext` needed:
+/// ```dart
+/// DigitTelemetry.instance.moduleOpened('HOUSEHOLDSTRATEGY', moduleData);
+/// DigitTelemetry.instance.actionTapped('syncButton', widgetType: 'button');
+/// ```
 ///
-/// Provider-independent work happens here, once for every tool:
-/// - remembering identity and super properties until [start]
-/// - dropping properties that look like personal data, and values that are
-///   not a [String], [num] or [bool]
-/// - catching every provider error
-class DigitTelemetry implements TelemetryService {
-  DigitTelemetry(this._provider);
+/// Does: offer every telemetry call in one place, grouped as
+/// - setup: [initialize], [start], [stop], [isEnabled], [setSuperProperties],
+///   [appPolicy]
+/// - user: [identify], [reset]
+/// - where the user is: [moduleOpened], [routeObserver]
+/// - events: [actionTapped], [track] (app-level events such as
+///   `app_started`)
+///
+/// Does not: hold logic or state of its own. Each call is handed to the
+/// class that owns it: [ScreenTracker] for anything tied to the current
+/// module or screen, [TelemetrySender] for sending and the user. Neither is
+/// exported, so they cannot be used around this class.
+///
+/// Never throws: telemetry must not break a user action.
+class DigitTelemetry {
+  DigitTelemetry._(this._sender, this._tracker);
+
+  factory DigitTelemetry._create(TelemetryProvider provider) {
+    final sender = TelemetrySender(provider);
+    return DigitTelemetry._(sender, ScreenTracker(service: sender));
+  }
 
   /// Set by [initialize]. Private, so no other code can replace it.
-  static TelemetryService? _instance;
+  static DigitTelemetry? _instance;
 
   /// Returned in release builds when [instance] is read before [initialize].
-  static final TelemetryService _noop =
-      DigitTelemetry(const NoopTelemetryProvider());
+  static final DigitTelemetry _noop =
+      DigitTelemetry._create(const NoopTelemetryProvider());
 
   /// The app's telemetry. Read-only; set once by [initialize].
   ///
@@ -61,7 +49,7 @@ class DigitTelemetry implements TelemetryService {
   /// fail with an [AssertionError] so the mistake is caught early, and
   /// release builds get an instance that sends nothing, so telemetry can
   /// never crash the app.
-  static TelemetryService get instance {
+  static DigitTelemetry get instance {
     final current = _instance;
     if (current != null) return current;
     assert(
@@ -72,9 +60,11 @@ class DigitTelemetry implements TelemetryService {
     return _noop;
   }
 
-  /// Sets up [instance] with [provider]. Call once at app start.
+  /// Sets up [instance] with [provider], the telemetry tool (e.g.
+  /// `PosthogProvider`). Call once at app start. Nothing is sent until
+  /// [start].
   static DigitTelemetry initialize(TelemetryProvider provider) {
-    final telemetry = DigitTelemetry(provider);
+    final telemetry = DigitTelemetry._create(provider);
     _instance = telemetry;
     return telemetry;
   }
@@ -84,147 +74,97 @@ class DigitTelemetry implements TelemetryService {
   @visibleForTesting
   static void resetForTesting() => _instance = null;
 
-  final TelemetryProvider _provider;
+  final TelemetrySender _sender;
+  final ScreenTracker _tracker;
 
-  bool _enabled = false;
-  String? _userId;
-  TelemetryProperties? _userProperties;
-  final TelemetryProperties _superProperties = {};
+  // ---- Setup ---------------------------------------------------------------
 
-  /// Key parts (split on `_`) that mark personal data. A key containing any
-  /// of them is never sent, whatever the caller passes.
-  static const _personalParts = {
-    'phone',
-    'mobile',
-    'email',
-    'address',
-    'dob',
-    'birth',
-    'birthdate',
-    'aadhaar',
-    'password',
-    'token',
-    'otp',
-  };
+  /// Whether events are being sent right now: configured and started.
+  bool get isEnabled => _sender.isEnabled;
 
-  /// Whole keys that name a person (`flow_name` or `screen_name` are fine).
-  static const _personalKeys = {
-    'name',
-    'first_name',
-    'last_name',
-    'given_name',
-    'family_name',
-    'full_name',
-    'head_name',
-    'user_name',
-    'username',
-    'beneficiary_name',
-    'individual_name',
-  };
+  /// Starts sending events. Calling it again while started does nothing.
+  Future<void> start() => _sender.start();
 
-  @visibleForTesting
-  static bool isPersonalKey(String key) {
-    final lower = key.toLowerCase();
-    if (_personalKeys.contains(lower)) return true;
-    return lower.split(RegExp(r'[_\-. ]')).any(_personalParts.contains);
-  }
+  /// Stops sending events.
+  Future<void> stop() => _sender.stop();
 
-  /// Longest text value sent; longer text is cut.
-  static const maxTextLength = 200;
+  /// Adds [properties] to every later event, e.g. tenant and app version.
+  /// Keys already set are overwritten; other keys are kept. Kept until
+  /// [start] if set before it.
+  Future<void> setSuperProperties(TelemetryProperties properties) =>
+      _sender.setSuperProperties(properties);
 
-  @override
-  bool get isEnabled => _enabled;
+  /// What may be sent for screens outside any module (login, home,
+  /// profile, ...). Off until the app sets it.
+  TrackingPolicy get appPolicy => _tracker.appPolicy;
+  set appPolicy(TrackingPolicy policy) => _tracker.appPolicy = policy;
 
-  @override
-  Future<void> start() async {
-    if (_enabled || !_safeIsConfigured) return;
-    await _safely(() async {
-      await _provider.start();
-      _enabled = true;
-      if (_superProperties.isNotEmpty) {
-        await _provider.register(Map.of(_superProperties));
-      }
-      final userId = _userId;
-      if (userId != null) await _provider.identify(userId, _userProperties);
-    });
-  }
+  // ---- User ----------------------------------------------------------------
 
-  @override
-  Future<void> stop() async {
-    if (!_enabled) return;
-    _enabled = false;
-    await _safely(_provider.stop);
-  }
+  /// Ties the following events to the logged-in user. [userId] must be an
+  /// opaque ID (the user UUID), never a name or phone number.
+  Future<void> identify(String userId, {TelemetryProperties? properties}) =>
+      _sender.identify(userId, properties: properties);
 
-  @override
-  Future<void> identify(String userId, {TelemetryProperties? properties}) {
-    _userId = userId;
-    _userProperties = clean(properties);
-    if (!_enabled) return Future.value();
-    return _safely(() => _provider.identify(userId, _userProperties));
-  }
+  /// Forgets the current user. Called on logout.
+  Future<void> reset() => _sender.reset();
 
-  @override
-  Future<void> reset() {
-    _userId = null;
-    _userProperties = null;
-    if (!_enabled) return Future.value();
-    return _safely(_provider.reset);
-  }
+  // ---- Where the user is ---------------------------------------------------
 
-  @override
-  Future<void> screen(String name, {TelemetryProperties? properties}) {
-    if (!_enabled) return Future.value();
-    return _safely(() => _provider.screen(name, clean(properties)));
-  }
-
-  @override
-  Future<void> track(String event, {TelemetryProperties? properties}) {
-    if (!_enabled) return Future.value();
-    return _safely(() => _provider.capture(event, clean(properties)));
-  }
-
-  @override
-  Future<void> setSuperProperties(TelemetryProperties properties) async {
-    final cleaned = clean(properties) ?? const {};
-    _superProperties.addAll(cleaned);
-    if (!_enabled || cleaned.isEmpty) return;
-    await _safely(() => _provider.register(cleaned));
-  }
-
-  /// [properties] without personal-looking keys or unsupported values, with
-  /// long text cut to [maxTextLength].
-  @visibleForTesting
-  static TelemetryProperties? clean(TelemetryProperties? properties) {
-    if (properties == null) return null;
-    final cleaned = <String, Object>{};
-    for (final entry in properties.entries) {
-      if (isPersonalKey(entry.key)) continue;
-      final value = entry.value;
-      if (value is String) {
-        cleaned[entry.key] = value.length > maxTextLength
-            ? value.substring(0, maxTextLength)
-            : value;
-      } else if (value is num || value is bool) {
-        cleaned[entry.key] = value;
-      }
-    }
-    return cleaned;
-  }
-
-  bool get _safeIsConfigured {
+  /// Tells telemetry that module [module] (e.g. `HOUSEHOLDSTRATEGY`) is
+  /// opening. Call it just before pushing the module's first screen.
+  ///
+  /// [moduleData] is the module's flow config (the MDMS record's `data`, or
+  /// the bundled sample). Its `analytics` block decides what is sent for the
+  /// module; without one, the module is not tracked. So turning tracking on
+  /// for a module is a config change only.
+  void moduleOpened(String module, Object? moduleData) {
     try {
-      return _provider.isConfigured;
+      final analytics = moduleData is Map ? moduleData['analytics'] : null;
+      _tracker.moduleOpened(
+        module,
+        policy: TrackingPolicy.forModule(module, analytics),
+      );
     } catch (_) {
-      return false;
+      // Telemetry must never block opening a module.
     }
   }
 
-  Future<void> _safely(Future<void> Function() call) async {
+  /// A new observer for a navigator; [resolve] names the app's routes. Each
+  /// navigator needs its own instance (nested routers inherit it).
+  NavigatorObserver routeObserver(TelemetryRouteResolver resolve) =>
+      TelemetryRouteObserver(resolve, tracker: _tracker);
+
+  // ---- Events --------------------------------------------------------------
+
+  /// A tap on a widget with tracking switched on, on the current screen (a
+  /// popup's buttons belong to the page under the popup). Sent as `action`
+  /// only if the active module's `analytics.track` has `actions` and the
+  /// screen is not excluded.
+  ///
+  /// [widget] names the widget, [widgetType] is its kind (e.g. `button`),
+  /// [actionTypes] lists what the tap runs, [properties] are fixed details
+  /// (text, number or true/false only).
+  void actionTapped(
+    String widget, {
+    required String widgetType,
+    List<String> actionTypes = const [],
+    Map<String, Object?> properties = const {},
+  }) {
     try {
-      await call();
-    } catch (error) {
-      debugPrint('Telemetry (${_provider.name}) call failed: $error');
+      _tracker.actionTapped(
+        widget,
+        widgetType: widgetType,
+        actionTypes: actionTypes,
+        properties: properties,
+      );
+    } catch (_) {
+      // Telemetry must never break a tap.
     }
   }
+
+  /// Records one app-level event that does not depend on the current screen
+  /// (e.g. `app_started`). Use a name from `TelemetryEvents`.
+  Future<void> track(String event, {TelemetryProperties? properties}) =>
+      _sender.track(event, properties: properties);
 }

@@ -2,34 +2,92 @@
 
 Product telemetry for DIGIT apps behind one provider-independent API.
 
-The app logs through `DigitTelemetry.instance` and never imports a telemetry
-SDK. Each telemetry tool is an `TelemetryProvider`; the package ships
+App code calls one class, `DigitTelemetry`, through `DigitTelemetry.instance`,
+from anywhere (no `BuildContext` needed), and never imports a telemetry SDK.
+Each telemetry tool is a `TelemetryProvider`; the package ships
 `PosthogProvider`. Changing the tool means writing one provider class and
 changing the line that passes it to `DigitTelemetry.initialize`.
 
-## What it does
+## Architecture
 
-| Part | Purpose |
-|---|---|
-| `TelemetryService` / `DigitTelemetry` | The API the app uses: `start`, `stop`, `identify`, `reset`, `screen`, `track`, `setSuperProperties`. Never throws. Remembers identity and super properties until started. Drops personal-looking property keys and unsupported values. |
-| `TelemetryProvider` | The adapter one telemetry tool implements (about 8 methods). `NoopTelemetryProvider` sends nothing. |
-| `PosthogProvider` | PostHog adapter. The only file that imports `posthog_flutter`. |
-| `TrackingPolicy` | Which modules, screens (with `*` wildcards) and capabilities (`screens`, `navigation`, `backNavigation`, `timeOnScreen`) are tracked. Built from JSON. |
-| `NavigationTracker` + `TelemetryRouteObserver` | Screen views, `navigated` events (`from`, `to`, `direction`, `seconds_on_screen`). Time stops while the app is in the background. The app supplies an `TelemetryRouteResolver` to name its routes. |
+```
+app code (screens, blocs, buttons, router, flow-builder hook)
+        │   DigitTelemetry.instance.<call>()   ← the only API
+        ▼
+DigitTelemetry ─────────────┬──────────────────────────┐
+  (front door, no logic)    │ screen-bound             │ user, app events
+                            ▼                          ▼
+                     ScreenTracker ──────────▶ TelemetrySender ──▶ TelemetryProvider
+                       │ reads                  (sends, privacy,     (PosthogProvider)
+                       ▼                         on/off)                    │
+             TrackingPolicy + TelemetryEvents                               ▼
+                                                                          PostHog
+TelemetryRouteObserver: route changes ──▶ ScreenTracker
+```
 
-## Setup
+| Class | Exported | Does | Does not |
+|---|---|---|---|
+| `DigitTelemetry` | yes | The only API: setup (`initialize`, `start`, `stop`, `isEnabled`, `setSuperProperties`, `appPolicy`), user (`identify`, `reset`), where the user is (`moduleOpened`, `routeObserver`), events (`actionTapped`, `track`). Never throws. | Hold logic or state; it hands each call to the class below. |
+| `ScreenTracker` | no | Knows the open module and its policy, the screen on top and its params, time on screen (paused in background); one step per frame; sends `$screen`, `navigated`, `action` after the policy check. | Talk to the tool, filter personal data, know about login. |
+| `TelemetrySender` | no | Sends: on/off, remembers the user and common properties until `start`, drops personal-looking keys and unsupported values, catches every provider error. | Know about screens, modules or rules. |
+| `TelemetryRouteObserver` | no (`TelemetryRoute`, `TelemetryRouteResolver` are) | Turns push / pop / replace into "screen shown" / "home shown". | Name screens (the app's resolver does). |
+| `TrackingPolicy` | yes | What may be sent: modules, screens (with `*`), capabilities (`screens`, `navigation`, `backNavigation`, `timeOnScreen`, `actions`), `screenContext`. Built from JSON; `forModule` reads one module's `analytics` block. | Send anything. |
+| `TelemetryEvents` | yes | Every event name and property key (`navigated`, `action`, `app_started`, `module`, `screen`, …). | Contain behaviour. |
+| `TelemetryProvider`, `PosthogProvider` | yes | Translate calls to one tool's SDK. `posthog_provider.dart` is the only file that imports `posthog_flutter`. | Anything else. |
+
+## Use
 
 ```dart
+// Once, at app start.
 DigitTelemetry.initialize(PosthogProvider(host: host, apiKey: apiKey));
-NavigationTracker.instance.policy = TrackingPolicy.fromJson(policyJson);
-await DigitTelemetry.instance.start();
+await DigitTelemetry.instance.setSuperProperties({'tenant_id': tenant});
+DigitTelemetry.instance.appPolicy = TrackingPolicy.forModule(
+  TelemetryEvents.appModule,
+  {'enabled': true, 'track': ['screens']},
+);
+await DigitTelemetry.instance.start(); // e.g. when a config switch is on
 
-// Navigator observers:
-TelemetryRouteObserver((route) => /* TelemetryRoute.screen('...') or null */);
+// Router: one observer per navigator (nested routers inherit it).
+navigatorObservers: () => [
+  DigitTelemetry.instance.routeObserver((route) => /* TelemetryRoute.screen(
+      '...'), TelemetryRoute.home('HomeRoute') or null */),
+],
 
-// When a module opens:
-NavigationTracker.instance.moduleOpened('AEFI');
+// When a module opens: its flow config's `analytics` block decides.
+DigitTelemetry.instance.moduleOpened('AEFI', moduleData);
+
+// Login / logout.
+DigitTelemetry.instance.identify(userUuid, properties: {'roles': roles});
+DigitTelemetry.instance.reset();
+
+// A tap in code, and an app-level event.
+DigitTelemetry.instance.actionTapped('syncButton', widgetType: 'button');
+DigitTelemetry.instance.track(TelemetryEvents.appStarted,
+    properties: {TelemetryEvents.seconds: 3});
 ```
+
+A module's `analytics` block (no block = not tracked):
+
+```json
+"analytics": {
+  "enabled": true,
+  "track": ["screens", "navigation", "backNavigation", "timeOnScreen", "actions"],
+  "screens": { "include": ["*"], "exclude": [] },
+  "screenContext": ["purpose"]
+}
+```
+
+## Adding a new event
+
+1. Add its name and property keys to `TelemetryEvents`.
+2. Add one method to `DigitTelemetry`.
+3. If it needs the module or screen, implement it in `ScreenTracker`;
+   otherwise send it through `TelemetrySender`.
+4. Connect the app side (or a flow-builder / forms-engine hook) in the app's
+   telemetry setup.
+5. Add tests. `test/golden_journey_test.dart` freezes what reaches the
+   provider for a scripted session; extend its script and regenerate the
+   golden file only on purpose.
 
 ## PostHog: settings the host app must add
 

@@ -1,6 +1,8 @@
 ## 0.0.1
 
-* Provider-independent `TelemetryService` API with `DigitTelemetry` as the app-facing entry point
-* `TelemetryProvider` interface and a PostHog provider (`PosthogProvider`)
-* `TrackingPolicy` to decide which modules, screens and capabilities are tracked
-* `NavigationTracker` and `TelemetryRouteObserver`: screen views, forward and back steps, time on screen (paused in background)
+* One front door: `DigitTelemetry` (`DigitTelemetry.instance`) is the only API app code calls: setup, user, `moduleOpened`, `routeObserver`, `actionTapped`, `track`. Internals (`TelemetrySender`, `ScreenTracker`, `TelemetryRouteObserver`) are not exported
+* `TelemetryProvider` interface and a PostHog provider (`PosthogProvider`); `TelemetrySender` remembers identity and common properties until started, drops personal-looking keys and never throws
+* `TrackingPolicy` to decide which modules, screens and capabilities are tracked; `TrackingPolicy.forModule` reads a module's `analytics` block from its flow config, and `screenContext` names the navigation params sent with each screen view
+* `ScreenTracker`: screen views, forward and back steps, time on screen (paused in background); each module has its own policy; screens outside any module are sent as module `APP` under `appPolicy`; home sends a screen view and ends the module; a flow screen with no module open is not sent
+* Taps: `actionTapped` sends `action` (`widget`, `widget_type`, `action_types`, the screen's `screenContext` and fixed properties) for the current screen; the module's `track` list needs `actions` (master switch)
+* `TelemetryEvents`: catalog of every event name and property key

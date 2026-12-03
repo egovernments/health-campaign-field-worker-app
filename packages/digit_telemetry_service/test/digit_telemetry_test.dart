@@ -1,123 +1,113 @@
 import 'package:digit_telemetry_service/digit_telemetry_service.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Records the calls DigitTelemetry makes to its provider.
+/// Records what reaches the telemetry tool.
 class _RecordingProvider implements TelemetryProvider {
-  _RecordingProvider({this.configured = true, this.failing = false});
-
-  final bool configured;
-  final bool failing;
   final calls = <String>[];
-  TelemetryProperties? lastProperties;
-
-  Future<void> _record(String call, [TelemetryProperties? properties]) async {
-    calls.add(call);
-    lastProperties = properties;
-    if (failing) throw StateError('provider failed');
-  }
 
   @override
   String get name => 'recording';
   @override
-  bool get isConfigured => configured;
+  bool get isConfigured => true;
   @override
-  Future<void> start() => _record('start');
+  Future<void> start() async => calls.add('start');
   @override
-  Future<void> stop() => _record('stop');
+  Future<void> stop() async => calls.add('stop');
   @override
-  Future<void> identify(String userId, TelemetryProperties? properties) =>
-      _record('identify:$userId', properties);
+  Future<void> identify(String userId, TelemetryProperties? properties) async =>
+      calls.add('identify:$userId');
   @override
-  Future<void> reset() => _record('reset');
+  Future<void> reset() async => calls.add('reset');
   @override
-  Future<void> screen(String name, TelemetryProperties? properties) =>
-      _record('screen:$name', properties);
+  Future<void> screen(String name, TelemetryProperties? properties) async =>
+      calls.add('screen:$name');
   @override
-  Future<void> capture(String event, TelemetryProperties? properties) =>
-      _record('capture:$event', properties);
+  Future<void> capture(String event, TelemetryProperties? properties) async =>
+      calls.add('capture:$event');
   @override
-  Future<void> register(TelemetryProperties properties) =>
-      _record('register', properties);
+  Future<void> register(TelemetryProperties properties) async =>
+      calls.add('register');
 }
 
-void main() {
-  group('DigitTelemetry.instance', () {
-    tearDown(DigitTelemetry.resetForTesting);
+Route<void> _flowPage(String name) => PageRouteBuilder<void>(
+      pageBuilder: (_, __, ___) => const SizedBox(),
+      settings: RouteSettings(name: name),
+    );
 
+TelemetryRoute? _resolve(Route<dynamic> route) =>
+    TelemetryRoute.screen(route.settings.name!, isFlowScreen: true);
+
+void main() {
+  tearDown(DigitTelemetry.resetForTesting);
+
+  group('DigitTelemetry.instance', () {
     test('reading it before initialize() fails in debug builds', () {
       DigitTelemetry.resetForTesting();
       expect(() => DigitTelemetry.instance, throwsA(isA<AssertionError>()));
     });
 
     test('returns the instance created by initialize()', () {
-      final created = DigitTelemetry.initialize(_RecordingProvider());
+      final created = DigitTelemetry.initialize(const NoopTelemetryProvider());
       expect(identical(DigitTelemetry.instance, created), isTrue);
     });
   });
 
-  test('identity and super properties set before start are applied on start',
-      () async {
+  test('setup, user and app events reach the provider', () async {
     final provider = _RecordingProvider();
-    final telemetry = DigitTelemetry(provider);
+    final telemetry = DigitTelemetry.initialize(provider);
 
-    await telemetry.identify('user-1', properties: {'roles': 'DISTRIBUTOR'});
     await telemetry.setSuperProperties({'tenant_id': 'qa'});
-    await telemetry.track('dropped_while_stopped');
-    expect(provider.calls, isEmpty);
-
     await telemetry.start();
-    expect(provider.calls, ['start', 'register', 'identify:user-1']);
     expect(telemetry.isEnabled, isTrue);
-
-    await telemetry.track('app_started');
-    expect(provider.calls.last, 'capture:app_started');
-  });
-
-  test('a provider that is not configured is never started', () async {
-    final provider = _RecordingProvider(configured: false);
-    final telemetry = DigitTelemetry(provider);
-
-    await telemetry.start();
-    await telemetry.track('event');
-    expect(provider.calls, isEmpty);
-    expect(telemetry.isEnabled, isFalse);
-  });
-
-  test('provider errors never reach the caller', () async {
-    final telemetry = DigitTelemetry(_RecordingProvider(failing: true));
-    await telemetry.start();
-    await expectLater(telemetry.track('event'), completes);
-    await expectLater(telemetry.screen('screen'), completes);
-  });
-
-  test('personal-looking keys and unsupported values are dropped', () {
-    final cleaned = DigitTelemetry.clean({
-      'name': 'Asha',
-      'head_name': 'Ravi',
-      'mobile_number': '98765',
-      'email': 'a@b.c',
-      'screen_name': 'aefiOverview',
-      'flow_name': 'AEFI',
-      'count': 3,
-      'ok': true,
-      'list': ['not', 'sent'],
-      'long': 'x' * 300,
-    })!;
-
-    expect(cleaned.keys, containsAll(['screen_name', 'flow_name', 'count', 'ok']));
-    expect(cleaned.keys,
-        isNot(anyOf(contains('name'), contains('head_name'),
-            contains('mobile_number'), contains('email'), contains('list'))));
-    expect((cleaned['long'] as String).length, DigitTelemetry.maxTextLength);
-  });
-
-  test('stop and start again', () async {
-    final provider = _RecordingProvider();
-    final telemetry = DigitTelemetry(provider);
-    await telemetry.start();
+    await telemetry.identify('user-1', properties: {'roles': 'DISTRIBUTOR'});
+    await telemetry.track(TelemetryEvents.appStarted);
+    await telemetry.reset();
     await telemetry.stop();
-    await telemetry.track('dropped');
+
+    expect(provider.calls, [
+      'start',
+      'register',
+      'identify:user-1',
+      'capture:app_started',
+      'reset',
+      'stop',
+    ]);
+  });
+
+  testWidgets('a module is tracked only when its config has analytics',
+      (tester) async {
+    final provider = _RecordingProvider();
+    final telemetry = DigitTelemetry.initialize(provider);
     await telemetry.start();
-    expect(provider.calls, ['start', 'stop', 'start']);
+    final observer = telemetry.routeObserver(_resolve);
+
+    telemetry.moduleOpened('REGISTRATION', {'initialPage': 'search'});
+    observer.didPush(_flowPage('searchBeneficiary'), null);
+    await tester.pump();
+    expect(provider.calls.where((c) => c.startsWith('screen:')), isEmpty);
+
+    telemetry.moduleOpened('HOUSEHOLDSTRATEGY', {
+      'analytics': {
+        'enabled': true,
+        'track': ['screens', 'actions'],
+      },
+    });
+    observer.didPush(_flowPage('householdOverview'), null);
+    await tester.pump();
+    telemetry.actionTapped('addMemberButton', widgetType: 'button');
+
+    expect(provider.calls.skip(1), [
+      'screen:householdOverview',
+      'capture:action',
+    ]);
+  });
+
+  test('bad module data never throws', () {
+    final telemetry = DigitTelemetry.initialize(_RecordingProvider());
+    expect(() => telemetry.moduleOpened('X', 'not a map'), returnsNormally);
+    expect(() => telemetry.moduleOpened('X', null), returnsNormally);
+    expect(() => telemetry.moduleOpened('X', {'analytics': 'not a map'}),
+        returnsNormally);
   });
 }
