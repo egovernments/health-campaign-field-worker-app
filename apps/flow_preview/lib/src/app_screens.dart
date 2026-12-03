@@ -108,8 +108,9 @@ class _PreviewEntryPageState extends State<PreviewEntryPage> {
         context.router.replace(const EmbedRoute());
       } else if (q.containsKey('config') || q['tools'] == '1') {
         context.router.replace(const PreviewHomeRoute());
-      } else if (account.signedIn && account.project != null) {
-        context.router.replace(const AppHomeRoute());
+      } else if (account.signedIn) {
+        // As the app after a restart: signed in, choose the project.
+        context.router.replace(const AppProjectsRoute());
       } else {
         context.router.replace(const AppLanguageRoute());
       }

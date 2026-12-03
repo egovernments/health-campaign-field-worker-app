@@ -1,3 +1,4 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:digit_data_model/data_model.dart';
 import 'package:digit_data_model/data_model.init.dart' as data_model_mappers;
 import 'package:digit_forms_engine/forms_engine.dart';
@@ -91,6 +92,19 @@ class _FlowPreviewAppState extends State<FlowPreviewApp> {
     }
   }
 
+  /// Where the app opens. As the app after a restart: a signed-in user starts
+  /// at project selection (the app's authenticated initial route), never at
+  /// the language or login screens, whatever page the URL was left on. The
+  /// console embed and the developer tools keep their own start.
+  DeepLink _startLink(PlatformDeepLink link) {
+    final q = Uri.base.queryParameters;
+    final tools = q.containsKey('config') || q['tools'] == '1';
+    if (_account.signedIn && !isEmbedded && !tools) {
+      return const DeepLink([AppProjectsRoute()]);
+    }
+    return link;
+  }
+
   /// Boundary names (hcm-boundary-<hierarchy>), shown before a module opens.
   Future<void> _loadBoundaryMessages() async {
     final hierarchy = _account.project?.additionalDetails?.hierarchyType ??
@@ -164,7 +178,7 @@ class _FlowPreviewAppState extends State<FlowPreviewApp> {
               locale: previewLocale,
               supportedLocales: const [previewLocale],
               localizationsDelegates: previewLocalizationDelegates(messages),
-              routerConfig: _router.config(),
+              routerConfig: _router.config(deepLinkBuilder: _startLink),
               builder: (context, child) =>
                   PhoneFrame(child: AppShell(router: _router, child: child!)),
             ),
