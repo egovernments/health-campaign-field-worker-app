@@ -12,6 +12,7 @@ import 'package:digit_ui_components/theme/ComponentTheme/back_button_theme.dart'
 import 'package:digit_ui_components/theme/digit_extended_theme.dart';
 import 'package:digit_ui_components/widgets/atoms/digit_back_button.dart';
 import 'package:digit_ui_components/widgets/molecules/digit_card.dart';
+import 'package:drift_db_viewer/drift_db_viewer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -475,8 +476,21 @@ class AppHomePage extends StatelessWidget {
                   sliver: SliverGrid(
                     delegate: SliverChildBuilderDelegate(
                       (context, i) {
-                        // Last tiles: Beneficiary ID (download) and Sync
-                        // data, as on the app's home.
+                        // Last tiles: Sync data, Beneficiary ID (download)
+                        // and DB (the local database's tables), as on the
+                        // app's home.
+                        if (i == configs.length + 2) {
+                          return _HomeItemCard(
+                            icon: Icons.table_chart,
+                            label: _t(context, 'HOME_DB_LABEL'),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => DriftDbViewer(
+                                    context.read<LocalSqlDataStore>()),
+                              ),
+                            ),
+                          );
+                        }
                         if (i == configs.length + 1) {
                           return _HomeItemCard(
                             icon: Icons.account_box,
@@ -507,7 +521,7 @@ class AppHomePage extends StatelessWidget {
                           onPressed: () => _open(context, c),
                         );
                       },
-                      childCount: configs.length + (account.signedIn ? 2 : 0),
+                      childCount: configs.length + (account.signedIn ? 3 : 0),
                     ),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount:

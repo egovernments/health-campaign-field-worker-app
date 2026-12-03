@@ -74,6 +74,8 @@ dependency_overrides:
   # code targets drift 2.18, and sqlite3.wasm in web/ must match sqlite3.
   drift: 2.18.0
   sqlite3: 2.4.5
+  # The app's "DB" home card: browse the local database's tables.
+  drift_db_viewer: ^2.1.0
   # Pins carried over from the field worker app's pubspec_overrides.yaml.
   flutter_dropzone_platform_interface: 2.0.6
   file_selector_linux: ^0.9.2
