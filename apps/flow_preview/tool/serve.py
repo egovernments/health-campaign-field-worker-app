@@ -58,6 +58,9 @@ ALLOWED_PATHS = (
     "health-project/resource/v1/_search",
     "product/variant/v1/_search",
     "stock/v1/_search",
+    # The role's home items (app: AuthBloc), and stock balance user actions.
+    "access/v1/actions/mdms/_get",
+    "health-project/user-action/v1/_search",
 )
 
 

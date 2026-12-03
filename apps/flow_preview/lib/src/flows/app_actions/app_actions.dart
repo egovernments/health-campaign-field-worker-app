@@ -31,6 +31,7 @@ import 'package:flow_preview/src/account/digit_account.dart';
 import 'package:flow_preview/src/shell/router.dart';
 import 'package:flow_preview/src/core/session.dart';
 import 'package:flow_preview/src/flows/app_actions/eligibility_navigation_executor.dart';
+import 'package:flow_preview/src/flows/app_actions/stock_balance_executor.dart';
 
 /// Registers the stand-ins. Call once at start-up.
 void registerAppActions() {
@@ -40,8 +41,8 @@ void registerAppActions() {
       'UPDATE_IDENTIFIER_STATUS', _UpdateIdentifierStatusExecutor());
   registry.register(
       'CHECK_ELIGIBILITY_AND_NAVIGATE', EligibilityNavigationExecutor());
-  registry.register(
-      'UPDATE_STOCK_BALANCE', _NoteExecutor('UPDATE_STOCK_BALANCE', null));
+  // Running stock balances in UserAction records, as the app.
+  registry.register('UPDATE_STOCK_BALANCE', StockBalanceExecutor());
   registry.register(
       'NAVIGATE_TO_BENEFICIARY_ID_DOWN_SYNC', _IdDownloadExecutor());
 }

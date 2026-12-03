@@ -15,6 +15,8 @@ import 'package:digit_data_model/models/entities/hf_referral.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:isar/isar.dart';
+import 'package:digit_data_model/models/entities/user_action.dart';
+import 'package:transit_post/data/repositories/local/user_action.dart';
 
 import 'package:flow_preview/src/flows/app_actions/app_actions.dart';
 
@@ -111,6 +113,16 @@ class PreviewRepositories extends StatelessWidget {
         RepositoryProvider<
             LocalRepository<UniqueIdPoolModel, UniqueIdPoolSearchModel>>(
           create: (_) => idPoolRepository(sql, isar),
+        ),
+        // Stock balances (the app's UserActionLocalRepository), under both
+        // types the app reads it by.
+        RepositoryProvider<UserActionLocalRepository>(
+          create: (_) =>
+              UserActionLocalRepository(sql, UserActionOpLogManager(isar)),
+        ),
+        RepositoryProvider<
+            LocalRepository<UserActionModel, UserActionSearchModel>>(
+          create: (context) => context.read<UserActionLocalRepository>(),
         ),
       ],
       child: child,
@@ -209,3 +221,33 @@ const List<NestedModelMapping> previewNestedMappings = [
     },
   ),
 ];
+
+/// The UserAction oplog for the browser. transit_post's manager queries Isar
+/// directly (not available on the web), so this one keeps only the entity
+/// mapping, like digit_data_model's managers, whose base class uses the web
+/// oplog store.
+class UserActionOpLogManager extends OpLogManager<UserActionModel> {
+  UserActionOpLogManager(super.isar);
+
+  @override
+  UserActionModel applyServerGeneratedIdToEntity(
+    UserActionModel entity,
+    String serverGeneratedId,
+    int rowVersion,
+  ) =>
+      entity.copyWith(id: serverGeneratedId, rowVersion: rowVersion);
+
+  @override
+  String getClientReferenceId(UserActionModel entity) =>
+      entity.clientReferenceId;
+
+  @override
+  String? getServerGeneratedId(UserActionModel entity) => entity.id;
+
+  @override
+  int? getRowVersion(UserActionModel entity) => entity.rowVersion;
+
+  @override
+  bool? getNonRecoverableError(UserActionModel entity) =>
+      entity.nonRecoverableError;
+}

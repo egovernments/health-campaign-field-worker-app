@@ -23,6 +23,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hcm_sync/hcm_sync.dart';
 import 'package:sync_service/sync_service_lib.dart';
+import 'package:digit_data_model/models/entities/user_action.dart';
+import 'package:transit_post/data/repositories/remote/user_action.dart';
 
 
 import 'package:flow_preview/src/account/digit_account.dart';
@@ -131,6 +133,8 @@ class PreviewSync {
           return StockReconciliationRemoteRepository(dio, actionMap: a);
         case DataModelType.complaints:
           return PgrServiceRemoteRepository(dio, actionMap: a);
+        case DataModelType.userAction:
+          return UserActionRemoteRepository(dio, actionMap: a);
         default:
           return null;
       }
@@ -160,6 +164,8 @@ class PreviewSync {
             LocalRepository<StockReconciliationModel,
                 StockReconciliationSearchModel>>(),
         context.read<LocalRepository<PgrServiceModel, PgrServiceSearchModel>>(),
+        context.read<
+            LocalRepository<UserActionModel, UserActionSearchModel>>(),
       ];
 
   /// Records waiting to be uploaded or confirmed (the app's sync count).

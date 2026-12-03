@@ -16,6 +16,7 @@ import 'package:flow_preview/src/core/ui.dart';
 import 'package:flow_preview/src/shell/router.dart';
 import 'package:flow_preview/src/sync/upload/sync_ui.dart';
 import 'package:flow_preview/src/sync/downsync/stock_downsync.dart';
+import 'package:flow_preview/src/app/home/stock_balance_card.dart';
 import 'package:flow_preview/src/sync/downsync/stock_download_dialogs.dart';
 import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 import 'package:digit_flow_builder/utils/utils.dart';
@@ -46,6 +47,40 @@ const Map<String, (IconData, String)> _moduleTiles = {
   ),
   'ATTENDANCE': (Icons.fingerprint_outlined, 'HOME_MANAGE_ATTENDANCE_LABEL'),
 };
+
+/// The signed-in user and project into the flow builder, which the home
+/// cards read them from (the app sets it at login and project selection).
+void _applySession(DigitAccount account) {
+  final project = account.project!;
+  if (FlowBuilderSingleton().selectedProject?.id != project.id ||
+      FlowBuilderSingleton().loggedInUserUuid != account.userUuid) {
+    applySignedInSession(
+      tenantId: account.tenantId ?? PreviewSession.tenantId,
+      userUuid: account.userUuid!,
+      user: account.user,
+      roles: account.roles,
+      project: project,
+      boundary: account.boundary,
+    );
+  }
+}
+
+/// The app's stock balance card, with the session applied first.
+class _HomeStockBalance extends StatelessWidget {
+  const _HomeStockBalance({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    _applySession(context.read<DigitAccount>());
+    return const StockBalanceCard();
+  }
+}
+
+/// The home tile (icon, label key) for a module config.
+(IconData, String) _tileFor(Map<String, dynamic> config) {
+  final name = (config['name'] ?? '').toString().toUpperCase();
+  return _moduleTiles[name] ?? (Icons.apps, 'HOME_${name}_LABEL');
+}
 
 /// Configs that are not home-screen tiles: app pages, and HOUSEHOLDSTRATEGY
 /// ("Enumeration & Vaccination"), which the preview does not show.
@@ -93,25 +128,37 @@ class AppHomePage extends StatelessWidget {
                 !_notHomeModules.contains(c['name']) &&
                 c['disabled'] != true &&
                 c['flows'] is List &&
-                (c['flows'] as List).isNotEmpty)
+                (c['flows'] as List).isNotEmpty &&
+                // As the app: only modules in the role's actions.
+                account.allows(_tileFor(c).$2))
             .toList();
         // After the modules, in the app's order: Sync data, Beneficiary ID
         // (download), Stock sync data (for the roles the app downloads stock
         // for) and DB (the local database's tables).
+        // As the app: no stock balance card or stock sync tile in polio
+        // campaigns.
+        final isPolio =
+            account.project?.projectType?.toUpperCase().contains('POLIO') ==
+                true;
         final extraTiles = <Widget>[
           if (account.signedIn) ...[
-            _HomeItemCard(
-              icon: Icons.sync_alt,
-              label: tr(context, 'HOME_SYNC_DATA_LABEL'),
-              onPressed: () => runManualSync(context),
-            ),
-            _HomeItemCard(
-              icon: Icons.account_box,
-              label: tr(context, 'HOME_BENEFICIARY_ID_LABEL'),
-              onPressed: () =>
-                  context.router.push(const AppBeneficiaryIdRoute()),
-            ),
-            if (StockDownsync.hasStockRole(account))
+            if (account.allows('HOME_SYNC_DATA_LABEL'))
+              _HomeItemCard(
+                icon: Icons.sync_alt,
+                label: tr(context, 'HOME_SYNC_DATA_LABEL'),
+                onPressed: () => runManualSync(context),
+              ),
+            if (account.allows('HOME_BENEFICIARY_ID_LABEL'))
+              _HomeItemCard(
+                icon: Icons.account_box,
+                label: tr(context, 'HOME_BENEFICIARY_ID_LABEL'),
+                onPressed: () =>
+                    context.router.push(const AppBeneficiaryIdRoute()),
+              ),
+            if (!isPolio &&
+                (account.roleActions == null
+                    ? StockDownsync.hasStockRole(account)
+                    : account.allows('HOME_STOCK_SYNC_DATA_LABEL')))
               _HomeItemCard(
                 icon: Icons.sync_alt,
                 label: tr(context, 'HOME_STOCK_SYNC_DATA_LABEL'),
@@ -154,6 +201,15 @@ class AppHomePage extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2)),
                   ]),
                 ),
+                // As the app's home: the stock balance card for roles with
+                // stock management ("Manage stock" in the role's actions).
+                if (account.signedIn &&
+                    account.project != null &&
+                    !isPolio &&
+                    account.roleActions?.contains('HOME_MANAGE_STOCK_LABEL') ==
+                        true)
+                  _HomeStockBalance(
+                      key: ValueKey('stock-${account.project!.id}')),
                 // As the app's home: "My progress" for distributors and
                 // registrars (today's served beneficiaries vs the target).
                 if (account.signedIn &&
@@ -178,8 +234,7 @@ class AppHomePage extends StatelessWidget {
                         }
                         final c = configs[i];
                         final name = (c['name'] ?? '').toString();
-                        final tile = _moduleTiles[name.toUpperCase()] ??
-                            (Icons.apps, 'HOME_${name.toUpperCase()}_LABEL');
+                        final tile = _tileFor(c);
                         final label = tr(context, tile.$2);
                         return _HomeItemCard(
                           icon: tile.$1,
@@ -302,19 +357,7 @@ class _HomeProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final account = context.read<DigitAccount>();
-    final project = account.project!;
-    if (FlowBuilderSingleton().selectedProject?.id != project.id ||
-        FlowBuilderSingleton().loggedInUserUuid != account.userUuid) {
-      applySignedInSession(
-        tenantId: account.tenantId ?? PreviewSession.tenantId,
-        userUuid: account.userUuid!,
-        user: account.user,
-        roles: account.roles,
-        project: project,
-        boundary: account.boundary,
-      );
-    }
+    _applySession(context.read<DigitAccount>());
     return BeneficiaryProgressBar(
       label: tr(context, 'HOME_MY_PROGRESS'),
       prefixLabel: tr(context, 'PROGRESS_INDICATOR_PREFIX_LABEL'),

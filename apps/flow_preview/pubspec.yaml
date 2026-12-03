@@ -38,9 +38,15 @@ dependencies:
   # Op log entity mapper and sync mappers shared with the app.
   hcm_sync:
     path: ../../packages/hcm_sync
+  # The app's UserAction repository (stock balances), as the app uses it.
+  transit_post:
+    path: ../../packages/transit_post
+  # The user's QR code in the drawer, as the app.
+  qr_flutter: ^4.1.0
   sync_service: ^1.0.6
   web: ^0.5.1
 
+  survey_form: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

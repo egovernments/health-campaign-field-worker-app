@@ -3,7 +3,12 @@
 // the user, for a distributor) and changed by others since the last download.
 import 'package:digit_data_model/data/repositories/package_repository/remote/stock.dart';
 import 'package:digit_data_model/data_model.dart';
+import 'package:digit_data_model/models/entities/user_action.dart';
 import 'package:flutter/widgets.dart';
+import 'package:hcm_custom_widgets/hcm_custom_widgets.dart'
+    show generateBalanceKey, readableBalanceKey, legacyBalanceKey;
+import 'package:transit_post/data/repositories/local/user_action.dart';
+import 'package:transit_post/data/repositories/remote/user_action.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,12 +21,19 @@ class StockDownsyncStores {
   final LocalRepository<StockModel, StockSearchModel> stock;
   final LocalRepository<ProjectFacilityModel, ProjectFacilitySearchModel>
       projectFacilities;
+  final LocalRepository<ProjectResourceModel, ProjectResourceSearchModel>
+      projectResources;
+  final UserActionLocalRepository userActions;
 
   StockDownsyncStores.of(BuildContext context)
       : stock = context.read<LocalRepository<StockModel, StockSearchModel>>(),
         projectFacilities = context.read<
             LocalRepository<ProjectFacilityModel,
-                ProjectFacilitySearchModel>>();
+                ProjectFacilitySearchModel>>(),
+        projectResources = context.read<
+            LocalRepository<ProjectResourceModel,
+                ProjectResourceSearchModel>>(),
+        userActions = context.read<UserActionLocalRepository>();
 }
 
 class StockDownsync {
@@ -99,12 +111,95 @@ class StockDownsync {
     }
     final query = await _searchModel(account, stores);
     if (query == null) return 0;
-    return (await _remote(account)).fetchTotalCount(
+    final total = await (await _remote(account)).fetchTotalCount(
       query,
       offSet: 0,
       lastSyncedTime: await _lastSyncedTime(account),
       includeOnlyUpdatedByOthers: true,
     );
+    // As the app: with no new stock the download never runs, so the
+    // balances are refreshed here.
+    if (total == 0) await downloadBalances(account, stores);
+    return total;
+  }
+
+  /// The app's downSyncStockBalances: the STOCK_BALANCE UserAction rows of
+  /// the user's facilities (or the distributor) for each of the project's
+  /// products, under the current, readable and legacy keys. A local balance
+  /// not yet uploaded keeps its value and takes the server's id and row
+  /// version (so its upload updates); others are replaced by the server's.
+  /// Nothing is queued for upload. (The app then also clamps balances older
+  /// app versions overstated, uploading the fix; the preview does not
+  /// change server data that way.) Failures are logged, as in the app.
+  static Future<void> downloadBalances(
+      DigitAccount account, StockDownsyncStores stores) async {
+    try {
+      final project = account.project!;
+      final codes = account.roles.map((r) => r['code']).toSet();
+      final isDistributor = codes.any(_distributorRoles.contains);
+      final List<String> facilityIds;
+      if (isDistributor) {
+        facilityIds = [account.userUuid ?? ''];
+      } else {
+        final facilities = await stores.projectFacilities
+            .search(ProjectFacilitySearchModel(projectId: [project.id]));
+        facilityIds = {
+          for (final pf in facilities)
+            if (_isCurrent(pf)) pf.facilityId,
+        }.toList();
+      }
+      final resources = await stores.projectResources
+          .search(ProjectResourceSearchModel(projectId: [project.id]));
+      final productVariantIds = {
+        for (final r in resources) r.resource.productVariantId,
+      }.toList();
+      if (facilityIds.isEmpty ||
+          facilityIds.first.isEmpty ||
+          productVariantIds.isEmpty) {
+        return;
+      }
+      final keys = <String>{
+        for (final f in facilityIds)
+          for (final p in productVariantIds) ...[
+            generateBalanceKey(f, p, projectReferenceID: project.referenceID),
+            readableBalanceKey(f, p, projectReferenceID: project.referenceID),
+            legacyBalanceKey(f, p),
+          ],
+      };
+      PreviewSync.configure(tenantId: account.tenantId);
+      final actions =
+          (await PreviewSync.actionMap(account))[DataModelType.userAction];
+      if (actions == null) {
+        debugPrint('StockDownsync: no user action service in the registry');
+        return;
+      }
+      final remote =
+          UserActionRemoteRepository(account.api(), actionMap: actions);
+      final balances = await remote
+          .search(UserActionSearchModel(clientReferenceId: keys.toList()));
+      for (final b in balances) {
+        final existing = await stores.userActions.search(
+            UserActionSearchModel(clientReferenceId: [b.clientReferenceId]));
+        if (existing.isEmpty) {
+          await stores.userActions.create(b, createOpLog: false);
+          continue;
+        }
+        final local = existing.first;
+        if (local.isSync != true) {
+          if (local.id != b.id || local.rowVersion != b.rowVersion) {
+            await stores.userActions.update(
+              local.copyWith(id: b.id, rowVersion: b.rowVersion),
+              createOpLog: false,
+            );
+          }
+          continue;
+        }
+        await stores.userActions.update(b, createOpLog: false);
+      }
+      debugPrint('StockDownsync: ${balances.length} stock balances');
+    } catch (e) {
+      debugPrint('StockDownsync: stock balance download failed: $e');
+    }
   }
 
   /// Downloads the stock entries into the local stock table in batches (the
@@ -142,6 +237,8 @@ class StockDownsync {
     }
     await (await SharedPreferences.getInstance())
         .setInt(_key(account), startedAt);
+    // As the app: the balances after the stock.
+    await downloadBalances(account, stores);
     return done;
   }
 }

@@ -46,6 +46,15 @@ class DigitAccount extends ChangeNotifier {
   /// materializedPath), for the boundary selection screen.
   List<BoundaryModel> boundaryTree = const [];
 
+  /// The home items the user's roles may see: the displayName of each
+  /// action from the access service, as the app's AuthBloc loads them at
+  /// login (access/v1/actions/mdms/_get, actionMaster "actions-test").
+  /// Null when unknown (console embed, or not loaded yet): nothing hidden.
+  Set<String>? roleActions;
+
+  /// Whether the home item labelled [label] is in the role's actions.
+  bool allows(String label) => roleActions?.contains(label) ?? true;
+
   /// Flow configs created for the selected project (MDMS FormConfig).
   List<Map<String, dynamic>> projectConfigs = const [];
   bool loadingConfigs = false;
@@ -80,6 +89,7 @@ class DigitAccount extends ChangeNotifier {
   static const _loginPath = '/user/oauth/token';
   static const _staffSearch = '/health-project/staff/v1/_search';
   static const _projectSearch = '/health-project/v1/_search';
+  static const _roleActionsPath = '/access/v1/actions/mdms/_get';
   static const _boundarySearch =
       '/boundary-service/boundary-relationships/_search';
 
@@ -169,7 +179,33 @@ class DigitAccount extends ChangeNotifier {
     _userInfo = Map<String, dynamic>.from(data['UserRequest'] as Map);
     // Searches take their tenantId from DigitDataModelSingleton.
     useTenant(tenantId!);
+    await loadRoleActions();
     notifyListeners();
+  }
+
+  /// The role's home actions (see [roleActions]). On failure the saved ones
+  /// stay, as the app keeps them in its secure store.
+  Future<void> loadRoleActions() async {
+    if (!signedIn) return;
+    try {
+      final res = await _dio().post<dynamic>(_roleActionsPath, data: {
+        'roleCodes': [for (final r in roles) r['code']],
+        'tenantId': tenantId,
+        'actionMaster': 'actions-test',
+        'enabled': true,
+      });
+      final actions = res.data is Map ? res.data['actions'] : null;
+      if (actions is List) {
+        roleActions = {
+          for (final a in actions)
+            if (a is Map && a['displayName'] != null)
+              a['displayName'].toString(),
+        };
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Preview: could not load the role actions: $e');
+    }
   }
 
   /// Embed mode: uses the session of the page hosting the preview (the
@@ -256,6 +292,7 @@ class DigitAccount extends ChangeNotifier {
         'hierarchyType': hierarchyType,
         'token': _token,
         'userInfo': _userInfo,
+        'roleActions': roleActions?.toList(),
         'projects': [for (final p in projects) p.toMap()],
         'projectId': project?.id,
         'boundary': boundary?.toMap(),
@@ -277,6 +314,8 @@ class DigitAccount extends ChangeNotifier {
       hierarchyType = s['hierarchyType'] as String?;
       _token = s['token'] as String;
       _userInfo = Map<String, dynamic>.from(s['userInfo'] as Map);
+      final saved = s['roleActions'];
+      roleActions = saved is List ? {for (final a in saved) '$a'} : null;
       projects = [
         for (final p in (s['projects'] as List? ?? const []))
           ProjectModelMapper.fromMap(Map<String, dynamic>.from(p as Map))
@@ -310,6 +349,7 @@ class DigitAccount extends ChangeNotifier {
     MessageServerSettings.signedInTenant = null;
     _token = null;
     _userInfo = null;
+    roleActions = null;
     projects = const [];
     project = null;
     boundary = null;

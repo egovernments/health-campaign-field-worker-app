@@ -10,6 +10,7 @@ import 'package:digit_ui_components/digit_components.dart'
 
 import 'package:flow_preview/src/core/platform/browser.dart' show isOnline;
 import 'package:flow_preview/src/account/digit_account.dart';
+import 'package:flow_preview/src/shell/user_qr.dart';
 import 'package:flow_preview/src/embed/embed.dart';
 import 'package:flow_preview/src/core/localization.dart';
 import 'package:flow_preview/src/shell/router.dart';
@@ -70,6 +71,20 @@ class AppShell extends StatelessWidget {
         child: Builder(
           builder: (drawerContext) => SideBar(
             profile: ProfileWidget(
+              // As the app: the user's QR code; tap for full size.
+              leading: account.signedIn && !isEmbedded
+                  ? UserQrThumbnail(
+                      account: account,
+                      onTap: () {
+                        Scaffold.of(drawerContext).closeDrawer();
+                        router.navigatorKey.currentState?.push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => UserQrPage(account: account),
+                          ),
+                        );
+                      },
+                    )
+                  : null,
               title: user?.name ?? account.userName,
               description: user?.mobileNumber,
             ),

@@ -8,6 +8,7 @@ import 'package:digit_ui_components/theme/digit_extended_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:location/location.dart';
+import 'package:transit_post/data/repositories/local/user_action.dart';
 
 import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
 import 'package:flow_preview/src/shell/app_shell.dart';
@@ -32,7 +33,10 @@ Future<void> main() async {
   data_model_mappers.initializeMappers();
   PreviewSession.apply();
   registerAppActions();
-  // The app's custom form components, from the shared package.
+  // The app's custom form components, from the shared package, with the
+  // stock balances from the local UserAction table, as the app sets it.
+  HcmCustomWidgets.userActionRepository =
+      (context) => context.read<UserActionLocalRepository>();
   registerHcmCustomComponents();
   final sql = LocalSqlDataStore();
   // The oplog (what sync will upload) is kept in the same database, so it
@@ -84,6 +88,9 @@ class _FlowPreviewAppState extends State<FlowPreviewApp> {
     if (_account.signedIn && !isEmbedded) {
       loadShellMessagesInto(_messages);
       _loadBoundaryMessages();
+      // The role's home items, refreshed when online (the saved ones are
+      // used meanwhile, and offline).
+      _account.loadRoleActions();
       // Fresh configs (and their messages) when online; the saved ones
       // otherwise.
       if (_account.project != null) {
