@@ -1,7 +1,7 @@
 import 'package:digit_data_model/data_model.dart';
 import 'package:flutter/material.dart';
 
-import 'digit_account.dart';
+import 'package:flow_preview/src/account/digit_account.dart';
 
 /// Card on the home page: who is signed in and which project flows use.
 class AccountCard extends StatelessWidget {

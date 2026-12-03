@@ -7,7 +7,7 @@ import 'package:digit_data_model/data_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-import 'repositories.dart' show PreviewIsar;
+import 'package:flow_preview/src/data/repositories.dart' show PreviewIsar;
 
 /// Search paths from HCM-SERVICE-REGISTRY (same on DIGIT HCM environments).
 const _projectFacilitySearch = '/health-project/facility/v1/_search';

@@ -27,10 +27,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:isar/isar.dart';
 
-import '../digit_account.dart';
-import '../router.dart';
-import '../session.dart';
-import 'eligibility_navigation_executor.dart';
+import 'package:flow_preview/src/account/digit_account.dart';
+import 'package:flow_preview/src/shell/router.dart';
+import 'package:flow_preview/src/core/session.dart';
+import 'package:flow_preview/src/flows/app_actions/eligibility_navigation_executor.dart';
 
 /// Registers the stand-ins. Call once at start-up.
 void registerAppActions() {

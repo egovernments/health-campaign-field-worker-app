@@ -12,10 +12,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'localization.dart';
-import 'messages_loader.dart';
-import 'router.dart';
-import 'http.dart';
+import 'package:flow_preview/src/core/localization.dart';
+import 'package:flow_preview/src/messages/messages_loader.dart';
+import 'package:flow_preview/src/shell/router.dart';
+import 'package:flow_preview/src/core/http.dart';
 
 class StateLanguage {
   final String label;

@@ -2,7 +2,6 @@
 // eligibility_navigation_executor.dart (it only uses package code).
 // Keep in sync, or move it into digit_flow_builder so both share one copy.
 import 'package:collection/collection.dart';
-import 'package:digit_flow_builder/action_handler/action_config.dart';
 import 'package:digit_flow_builder/action_handler/executors/action_executor.dart';
 import 'package:digit_flow_builder/action_handler/executors/navigation_executor.dart';
 import 'package:digit_flow_builder/blocs/wrapper/computed_list_evaluator.dart';

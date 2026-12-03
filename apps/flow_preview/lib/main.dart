@@ -10,18 +10,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:location/location.dart';
 
 import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
-import 'src/app_shell.dart';
-import 'src/app_actions/app_actions.dart';
-import 'src/digit_account.dart';
-import 'src/embed/embed.dart';
-import 'src/localization.dart';
-import 'src/phone_frame.dart';
-import 'src/preview_location.dart';
-import 'src/repositories.dart';
-import 'src/router.dart';
-import 'src/messages_loader.dart';
-import 'src/session.dart';
-import 'src/sync/oplog_store.dart';
+import 'package:flow_preview/src/shell/app_shell.dart';
+import 'package:flow_preview/src/flows/app_actions/app_actions.dart';
+import 'package:flow_preview/src/account/digit_account.dart';
+import 'package:flow_preview/src/embed/embed.dart';
+import 'package:flow_preview/src/core/localization.dart';
+import 'package:flow_preview/src/shell/phone_frame.dart';
+import 'package:flow_preview/src/core/platform/preview_location.dart';
+import 'package:flow_preview/src/data/repositories.dart';
+import 'package:flow_preview/src/shell/router.dart';
+import 'package:flow_preview/src/messages/messages_loader.dart';
+import 'package:flow_preview/src/core/session.dart';
+import 'package:flow_preview/src/sync/upload/oplog_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

@@ -1,5 +1,5 @@
-import 'package:flow_preview/src/config_loader.dart';
-import 'package:flow_preview/src/messages_loader.dart';
+import 'package:flow_preview/src/flows/config_loader.dart';
+import 'package:flow_preview/src/messages/messages_loader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

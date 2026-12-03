@@ -105,10 +105,28 @@ docker run --rm -p 8080:80 hcm-flow-preview   # http://localhost:8080/flow-previ
 - `digit_data_model` picks a browser database connection (SQLite compiled to
   WebAssembly, in memory) and an in-memory oplog when built for the web.
   Android/iOS builds are unchanged.
-- `lib/src/session.dart` fills the same singletons the app fills after
+- `lib/src/core/session.dart` fills the same singletons the app fills after
   login, with sample values.
-- `lib/src/repositories.dart` provides the same repositories as the app and
+- `lib/src/data/repositories.dart` provides the same repositories as the app and
   the registration module's search graph.
+
+### Code layout (`lib/src/`)
+
+| Folder | What it holds |
+| --- | --- |
+| `core/` | Session singletons, HTTP options, localisation store, shared UI helpers (`tr`, `showPreviewToast`), saved session |
+| `core/platform/` | Browser APIs behind one conditional export (`browser.dart`: storage, console config, `isOnline`), sample GPS for `?gps=fake` |
+| `account/` | DIGIT sign-in, project and boundary selection (`DigitAccount`), account widgets |
+| `messages/` | Localisation modules and fetching, server settings, the messages dialog, MDMS reads (`messages_loader.dart` re-exports all) |
+| `data/` | Local repositories, project master data download |
+| `flows/` | Flow config parsing, launching a flow, the app's custom actions |
+| `app/` | The app-like screens, one file each (`app.dart` re-exports all) |
+| `sync/upload/` | Manual sync (oplog upload), its dialogs and the pending-records card |
+| `sync/downsync/` | Beneficiary download after boundary selection, and its dialogs |
+| `sync/beneficiary_ids/` | Beneficiary ID download, its screen and widgets |
+| `shell/` | Router, app shell (drawer), phone frame |
+| `embed/` | Campaign console embed (`?embed=1`) |
+| `tools/` | Developer page (`?config=`, `?tools=1`), records panel |
 
 ## Status
 

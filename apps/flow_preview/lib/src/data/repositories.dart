@@ -16,7 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:isar/isar.dart';
 
-import 'app_actions/app_actions.dart';
+import 'package:flow_preview/src/flows/app_actions/app_actions.dart';
 
 /// Stand-in for Isar, which cannot run in the browser. The web build of
 /// digit_data_model keeps the oplog in memory and never touches this object;

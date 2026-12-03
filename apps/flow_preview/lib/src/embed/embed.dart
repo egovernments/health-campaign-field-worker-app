@@ -30,14 +30,14 @@ import 'package:digit_flow_builder/router/flow_builder_routes.gm.dart';
 import 'package:digit_forms_engine/router/forms_router.gm.dart';
 import 'package:flutter/material.dart';
 
-import '../config_loader.dart';
-import '../digit_account.dart';
-import '../launcher.dart';
-import '../localization.dart';
-import '../messages_loader.dart';
-import '../router.dart';
-import 'embed_bridge_stub.dart'
-    if (dart.library.js_interop) 'embed_bridge_web.dart';
+import 'package:flow_preview/src/flows/config_loader.dart';
+import 'package:flow_preview/src/account/digit_account.dart';
+import 'package:flow_preview/src/flows/launcher.dart';
+import 'package:flow_preview/src/core/localization.dart';
+import 'package:flow_preview/src/messages/messages_loader.dart';
+import 'package:flow_preview/src/shell/router.dart';
+import 'package:flow_preview/src/embed/embed_bridge_stub.dart'
+    if (dart.library.js_interop) 'package:flow_preview/src/embed/embed_bridge_web.dart';
 
 const embedProtocolVersion = 1;
 

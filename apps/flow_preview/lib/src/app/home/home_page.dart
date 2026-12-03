@@ -1,0 +1,314 @@
+// The app's home screen (lib/pages/home.dart, widgets/home/home_item_card.dart).
+import 'dart:convert';
+
+import 'package:auto_route/auto_route.dart';
+import 'package:digit_data_model/data_model.dart';
+import 'package:digit_ui_components/digit_components.dart';
+import 'package:digit_ui_components/theme/digit_extended_theme.dart';
+import 'package:drift_db_viewer/drift_db_viewer.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'package:flow_preview/src/flows/config_loader.dart';
+import 'package:flow_preview/src/account/digit_account.dart';
+import 'package:flow_preview/src/embed/embed.dart';
+import 'package:flow_preview/src/core/ui.dart';
+import 'package:flow_preview/src/shell/router.dart';
+import 'package:flow_preview/src/sync/upload/sync_ui.dart';
+import 'package:hcm_custom_widgets/hcm_custom_widgets.dart';
+import 'package:digit_flow_builder/utils/utils.dart';
+import 'package:flow_preview/src/core/session.dart';
+import 'package:flow_preview/src/app/app.dart';
+
+const _previewVersion = 'preview';
+
+/// Icon and label the app's home screen uses for each module
+/// (apps/health_campaign_field_worker_app/lib/pages/home.dart). Modules the
+/// app doesn't map get a generic tile with HOME_<NAME>_LABEL.
+const Map<String, (IconData, String)> _moduleTiles = {
+  'REGISTRATION': (Icons.all_inbox, 'HOME_BENEFICIARY_LABEL'),
+  'MISSEDCHILDREN': (Icons.child_care, 'HOME_POLIO_MISSED_CHILDREN_LABEL'),
+  'CLOSEHOUSEHOLD': (Icons.home, 'HOME_CLOSE_HOUSEHOLD_LABEL'),
+  'CLOSEDHOUSEHOLD': (Icons.home, 'HOME_CLOSE_HOUSEHOLD_LABEL'),
+  'COMPLAINTS': (Icons.announcement, 'HOME_FILE_COMPLAINT'),
+  'LQA': (Icons.checklist, 'HOME_POLIO_LQA_DATA_COLLECTION_LABEL'),
+  'INSIDEMONITORING': (Icons.home_work, 'HOME_POLIO_INSIDE_MONITORING_LABEL'),
+  'STOCK': (Icons.store_mall_directory, 'HOME_MANAGE_STOCK_LABEL'),
+  'INVENTORY': (Icons.store_mall_directory, 'HOME_MANAGE_STOCK_LABEL'),
+  'STOCKRECONCILIATION': (Icons.menu_book, 'HOME_STOCK_RECONCILIATION_LABEL'),
+  'STOCKREPORTS': (Icons.announcement, 'HOME_VIEW_REPORTS_LABEL'),
+  'INVENTORYREPORTS': (Icons.announcement, 'HOME_VIEW_REPORTS_LABEL'),
+  'HFREFERRAL': (
+    Icons.supervised_user_circle_rounded,
+    'HOME_BENEFICIARY_REFERRAL_LABEL'
+  ),
+  'ATTENDANCE': (Icons.fingerprint_outlined, 'HOME_MANAGE_ATTENDANCE_LABEL'),
+};
+
+/// Configs that are not home-screen tiles: app pages, and HOUSEHOLDSTRATEGY
+/// ("Enumeration & Vaccination"), which the preview does not show.
+const _notHomeModules = {'PERMISSIONHANDLER', 'HOUSEHOLDSTRATEGY'};
+
+/// Same layout as the app's HomePage: header, a grid of module tiles and
+/// "Powered by DIGIT".
+class AppHomePage extends StatelessWidget {
+  const AppHomePage({super.key});
+
+  /// Like the app: a tile first asks to confirm the current boundary
+  /// (CurrentBoundaryPage), which then opens the module.
+  Future<void> _open(BuildContext context, Map<String, dynamic> config) async {
+    final PreviewModule module;
+    try {
+      module = parseConfig(jsonEncode(config));
+    } on ConfigError catch (e) {
+      showPreviewToast(context, e.message);
+      return;
+    }
+    pendingModule = module;
+    context.router.push(const AppCurrentBoundaryRoute());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.digitTextTheme(context);
+    final account = context.read<DigitAccount>();
+    final width = MediaQuery.of(context).size.width;
+    // Opened at #/home without a session (e.g. after signing out in another
+    // tab): start from the language screen, as the app would.
+    if (!account.signedIn && !isEmbedded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          context.router.replaceAll([const AppLanguageRoute()]);
+        }
+      });
+    }
+    return ListenableBuilder(
+      listenable: account,
+      builder: (context, _) {
+        final configs = account.homeConfigs
+            .where((c) =>
+                !_notHomeModules.contains(c['name']) &&
+                c['disabled'] != true &&
+                c['flows'] is List &&
+                (c['flows'] as List).isNotEmpty)
+            .toList();
+        return Scaffold(
+          backgroundColor: theme.colorTheme.generic.background,
+          body: SizedBox(
+            height: MediaQuery.of(context).size.height,
+            child: ScrollableContent(
+              header: Column(children: [
+                const PreviewAppHeader(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: spacer4, vertical: spacer2),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(
+                        '${account.project?.name ?? ''}'
+                        '${account.boundary?.name != null ? ' · ${account.boundary!.name}' : ''}',
+                        style: textTheme.bodyS,
+                      ),
+                    ),
+                    if (account.loadingConfigs)
+                      const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2)),
+                  ]),
+                ),
+                // As the app's home: "My progress" for distributors and
+                // registrars (today's served beneficiaries vs the target).
+                if (account.signedIn &&
+                    account.project != null &&
+                    account.roles.any((r) =>
+                        r['code'] == 'DISTRIBUTOR' || r['code'] == 'REGISTRAR'))
+                  _HomeProgress(key: ValueKey(account.project!.id)),
+              ]),
+              footer: const Padding(
+                padding: EdgeInsets.only(bottom: spacer2),
+                child: PoweredByDigit(version: _previewVersion),
+              ),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.only(
+                      left: spacer2, right: spacer2, top: spacer2),
+                  sliver: SliverGrid(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, i) {
+                        // Last tiles: Sync data, Beneficiary ID (download)
+                        // and DB (the local database's tables), as on the
+                        // app's home.
+                        if (i == configs.length + 2) {
+                          return _HomeItemCard(
+                            icon: Icons.table_chart,
+                            label: tr(context, 'HOME_DB_LABEL'),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => DriftDbViewer(
+                                    context.read<LocalSqlDataStore>()),
+                              ),
+                            ),
+                          );
+                        }
+                        if (i == configs.length + 1) {
+                          return _HomeItemCard(
+                            icon: Icons.account_box,
+                            label: tr(context, 'HOME_BENEFICIARY_ID_LABEL'),
+                            onPressed: () => context.router
+                                .push(const AppBeneficiaryIdRoute()),
+                          );
+                        }
+                        if (i == configs.length) {
+                          return _HomeItemCard(
+                            icon: Icons.sync_alt,
+                            label: tr(context, 'HOME_SYNC_DATA_LABEL'),
+                            onPressed: () => runManualSync(context),
+                          );
+                        }
+                        final c = configs[i];
+                        final name = (c['name'] ?? '').toString();
+                        final tile = _moduleTiles[name.toUpperCase()] ??
+                            (Icons.apps, 'HOME_${name.toUpperCase()}_LABEL');
+                        final label = tr(context, tile.$2);
+                        return _HomeItemCard(
+                          icon: tile.$1,
+                          // Unknown label key: show the module name instead.
+                          label: label == tile.$2 &&
+                                  !_moduleTiles.containsKey(name.toUpperCase())
+                              ? name
+                              : label,
+                          onPressed: () => _open(context, c),
+                        );
+                      },
+                      childCount: configs.length + (account.signedIn ? 3 : 0),
+                    ),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount:
+                          width < 600 ? 3 : (width / 176).floor().clamp(3, 8),
+                      childAspectRatio: 104 / 128,
+                      mainAxisSpacing: spacer3,
+                      crossAxisSpacing: spacer3,
+                    ),
+                  ),
+                ),
+              ],
+              children: [
+                if (account.signedIn) const PendingSyncCard(),
+                if (account.configsError != null)
+                  Padding(
+                    padding: const EdgeInsets.all(spacer4),
+                    child: Text(account.configsError!,
+                        style: textTheme.bodyS
+                            .copyWith(color: theme.colorTheme.alert.error)),
+                  ),
+                if (!account.loadingConfigs &&
+                    account.configsError == null &&
+                    configs.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(spacer4),
+                    child: Text('No modules are configured for this project.',
+                        style: textTheme.bodyS),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Same look as the app's HomeItemCard.
+class _HomeItemCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  const _HomeItemCard(
+      {required this.icon, required this.label, this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.digitTextTheme(context);
+    return Material(
+      color: theme.colorTheme.paper.primary,
+      borderRadius: BorderRadius.circular(radius4),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(radius4),
+        child: Container(
+          decoration: BoxDecoration(
+            color: theme.colorTheme.paper.primary,
+            borderRadius: BorderRadius.circular(radius4),
+            boxShadow: [
+              BoxShadow(
+                color: theme.colorTheme.text.primary.withOpacity(.16),
+                offset: const Offset(0, 1),
+                blurRadius: 2,
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.symmetric(
+              horizontal: spacer2, vertical: spacer3),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                height: spacer12,
+                child: Center(
+                  child: Icon(icon,
+                      color: onPressed == null
+                          ? theme.disabledColor
+                          : theme.colorTheme.primary.primary1,
+                      size: 40),
+                ),
+              ),
+              const SizedBox(height: spacer2),
+              SizedBox(
+                height: spacer12,
+                child: Center(
+                  child: Text(label,
+                      style: textTheme.bodyS,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The app's BeneficiaryProgressBar on home, with the signed-in project
+/// applied to the flow builder first (the bar reads it from there).
+class _HomeProgress extends StatelessWidget {
+  const _HomeProgress({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final account = context.read<DigitAccount>();
+    final project = account.project!;
+    if (FlowBuilderSingleton().selectedProject?.id != project.id ||
+        FlowBuilderSingleton().loggedInUserUuid != account.userUuid) {
+      applySignedInSession(
+        tenantId: account.tenantId ?? PreviewSession.tenantId,
+        userUuid: account.userUuid!,
+        user: account.user,
+        roles: account.roles,
+        project: project,
+        boundary: account.boundary,
+      );
+    }
+    return BeneficiaryProgressBar(
+      label: tr(context, 'HOME_MY_PROGRESS'),
+      prefixLabel: tr(context, 'PROGRESS_INDICATOR_PREFIX_LABEL'),
+    );
+  }
+}

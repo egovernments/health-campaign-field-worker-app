@@ -6,17 +6,16 @@ import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:convert';
 
-import 'config_loader.dart' show parseConfig;
-import 'embed/embed.dart' show isEmbedded;
-import 'master_data.dart';
-import 'saved_session.dart';
-import 'messages_loader.dart'
+import 'package:flow_preview/src/flows/config_loader.dart' show parseConfig;
+import 'package:flow_preview/src/embed/embed.dart' show isEmbedded;
+import 'package:flow_preview/src/data/master_data.dart';
+import 'package:flow_preview/src/core/saved_session.dart';
+import 'package:flow_preview/src/messages/messages_loader.dart'
     show MessageServerSettings, fetchMessagesFor, fetchProjectConfigs, useDevProxy;
-import 'session.dart';
-import 'http.dart';
-import 'repositories.dart' show PreviewIsar;
-import 'browser_storage_stub.dart'
-    if (dart.library.js_interop) 'browser_storage_web.dart' show isOnline;
+import 'package:flow_preview/src/core/session.dart';
+import 'package:flow_preview/src/core/http.dart';
+import 'package:flow_preview/src/data/repositories.dart' show PreviewIsar;
+import 'package:flow_preview/src/core/platform/browser.dart' show isOnline;
 
 /// A real DIGIT sign-in for the preview, so flows run with the user's actual
 /// project, project type (cycles, eligibility) and boundary, as on a phone.

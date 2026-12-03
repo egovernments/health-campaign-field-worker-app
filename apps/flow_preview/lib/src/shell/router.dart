@@ -6,11 +6,10 @@ import 'package:digit_forms_engine/router/forms_router.gm.dart';
 import 'package:digit_scanner/router/digit_scanner_router.dart';
 import 'package:digit_scanner/router/digit_scanner_router.gm.dart';
 
-import 'app_screens.dart';
-import 'embed/embed.dart';
-import 'home_page.dart';
-import 'language_page.dart';
-import 'sync/beneficiary_id_page.dart';
+import 'package:flow_preview/src/app/app.dart';
+import 'package:flow_preview/src/embed/embed.dart';
+import 'package:flow_preview/src/tools/tools_home_page.dart';
+import 'package:flow_preview/src/sync/beneficiary_ids/beneficiary_id_page.dart';
 
 /// Router for the preview: the home page plus the same package route modules
 /// the field worker app mounts (apps/health_campaign_field_worker_app/lib/

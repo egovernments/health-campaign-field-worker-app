@@ -6,14 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'account_ui.dart';
-import 'config_loader.dart';
-import 'launcher.dart';
-import 'digit_account.dart';
-import 'localization.dart';
-import 'messages_loader.dart';
-import 'records_panel.dart';
-import 'http.dart';
+import 'package:flow_preview/src/account/account_ui.dart';
+import 'package:flow_preview/src/flows/config_loader.dart';
+import 'package:flow_preview/src/flows/launcher.dart';
+import 'package:flow_preview/src/account/digit_account.dart';
+import 'package:flow_preview/src/core/localization.dart';
+import 'package:flow_preview/src/messages/messages_loader.dart';
+import 'package:flow_preview/src/tools/records_panel.dart';
+import 'package:flow_preview/src/core/http.dart';
 
 /// Start page: load a config (example, paste or `?config=<url>`), then open it
 /// in the real flow builder.

@@ -1,11 +1,10 @@
-// The app's manual sync on home (pages/home.dart: the "Sync data" tile, the
-// pending-records info card and DigitSyncDialog), for the preview.
+// The app's beneficiary download dialogs after "Choose boundaries"
+// (pages/boundary_selection.dart, utils.dart showDownloadDialog).
 import 'dart:async';
 
 import 'package:digit_data_model/data_model.dart';
 import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/theme/spacers.dart';
-import 'package:digit_ui_components/utils/component_utils.dart';
 import 'package:digit_ui_components/widgets/atoms/digit_info_card.dart';
 import 'package:flutter/material.dart';
 import 'package:digit_ui_components/theme/digit_extended_theme.dart';
@@ -16,86 +15,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:digit_ui_components/widgets/atoms/digit_loader.dart';
 import 'package:lottie/lottie.dart';
 
-import '../browser_storage_stub.dart'
-    if (dart.library.js_interop) '../browser_storage_web.dart' show isOnline;
-import '../digit_account.dart';
-import '../localization.dart';
-import 'preview_sync.dart';
-
-String _t(BuildContext context, String key) =>
-    context.read<PreviewMessages>().translate(key);
-
-/// Bumped after a sync so the pending count refreshes at once.
-final syncChanges = ValueNotifier<int>(0);
-
-/// Uploads pending records, with the app's progress and result dialogs.
-Future<void> runManualSync(BuildContext context) async {
-  final account = context.read<DigitAccount>();
-  final userId = account.userUuid ?? '';
-  // As the app's attemptSyncUp: no connection, no sync.
-  if (!isOnline()) {
-    showCustomPopup(
-      context: context,
-      builder: (ctx) => Popup(
-        title: _t(context, 'CORE_COMMON_CONNECTION_LABEL'),
-        description: _t(context, 'CORE_COMMON_CONNECTION_CONTENT'),
-        actions: [
-          DigitButton(
-            label: _t(context, 'CORE_COMMON_OK'),
-            onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
-            type: DigitButtonType.primary,
-            size: DigitButtonSize.large,
-          ),
-        ],
-      ),
-    );
-    return;
-  }
-  if (PreviewSync.pendingCount(userId) == 0) {
-    await DigitSyncDialog.show(
-      context,
-      type: DialogType.complete,
-      barrierDismissible: true,
-      label: _t(context, 'SYNC_DIALOG_NO_DATA_TO_SYNC_TITLE'),
-      primaryAction: DigitDialogActions(
-        label: _t(context, 'SYNC_DIALOG_CLOSE_BUTTON_LABEL'),
-        action: (ctx) => Navigator.pop(ctx),
-      ),
-    );
-    return;
-  }
-  final navigator = Navigator.of(context);
-  unawaited(DigitSyncDialog.show(
-    context,
-    type: DialogType.inProgress,
-    label: _t(context, 'SYNC_DIALOG_SYNC_IN_PROGRESS_TITLE'),
-  ));
-  Object? error;
-  try {
-    await PreviewSync.run(context, account);
-  } catch (e) {
-    error = e;
-    debugPrint('PreviewSync failed: $e');
-  }
-  navigator.pop();
-  syncChanges.value++;
-  if (!context.mounted) return;
-  final left = PreviewSync.pendingCount(userId);
-  await DigitSyncDialog.show(
-    context,
-    type: error == null && left == 0 ? DialogType.complete : DialogType.failed,
-    barrierDismissible: true,
-    label: error == null && left == 0
-        ? _t(context, 'SYNC_DIALOG_DATA_SYNCED_TITLE')
-        : '${_t(context, 'SYNC_DIALOG_SYNC_FAILED_TITLE')}\n'
-            '${error ?? '$left records not synced: '
-                '${OpLogManager.pendingSummary(userId).join(', ')}'}',
-    primaryAction: DigitDialogActions(
-      label: _t(context, 'SYNC_DIALOG_CLOSE_BUTTON_LABEL'),
-      action: (ctx) => Navigator.pop(ctx),
-    ),
-  );
-}
+import 'package:flow_preview/src/account/digit_account.dart';
+import 'package:flow_preview/src/core/ui.dart';
+import 'package:flow_preview/src/sync/upload/preview_sync.dart';
+import 'package:flow_preview/src/sync/downsync/beneficiary_downsync.dart';
 
 /// The app's beneficiary download after "Choose boundaries" (pages/
 /// boundary_selection.dart with BeneficiaryDownSyncBloc and utils.dart
@@ -112,7 +35,7 @@ Future<void> runBoundaryDownload(
   final account = context.read<DigitAccount>();
   final root = Navigator.of(context, rootNavigator: true);
   void closePopups() => root.popUntil((route) => route is! PopupRoute);
-  String t(String key) => _t(context, key);
+  String t(String key) => tr(context, key);
   final theme = Theme.of(context);
   final localities = [
     for (final b in boundaries)
@@ -157,8 +80,8 @@ Future<void> runBoundaryDownload(
   int batchSize;
   Map<String, int> counts;
   try {
-    batchSize = await PreviewSync.downsyncBatchSize(account);
-    counts = await PreviewSync.downsyncCounts(account, localities);
+    batchSize = await BeneficiaryDownsync.batchSize(account);
+    counts = await BeneficiaryDownsync.counts(account, localities);
   } catch (e) {
     debugPrint('Beneficiary download: could not check the server: $e');
     closePopups();
@@ -248,7 +171,7 @@ Future<void> _download(
       ValueListenableBuilder<(int, int)>(
         valueListenable: progress,
         builder: (_, p, __) => _DownloadProgress(
-          title: _t(context, 'DATA_DOWNLOAD_IN_PROGRESS'),
+          title: tr(context, 'DATA_DOWNLOAD_IN_PROGRESS'),
           done: p.$1,
           total: p.$2,
         ),
@@ -256,7 +179,7 @@ Future<void> _download(
     ]),
   );
   try {
-    await PreviewSync.downloadBoundaries(context, account, counts,
+    await BeneficiaryDownsync.download(context, account, counts,
         batchSize: batchSize,
         onProgress: (index, locality, done, total) =>
             progress.value = (done, total));
@@ -279,12 +202,12 @@ Future<void> _download(
   await Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (ctx) => _DownloadAcknowledgement(
       rows: {
-        _t(context, 'BOUNDARY'):
-            counts.keys.map((c) => _t(context, c)).join(', '),
-        _t(context, 'DOWNLOAD_TIME'):
+        tr(context, 'BOUNDARY'):
+            counts.keys.map((c) => tr(context, c)).join(', '),
+        tr(context, 'DOWNLOAD_TIME'):
             '${two(now.hour)}:${two(now.minute)} on '
                 '${two(now.day)}/${two(now.month)}/${now.year}',
-        _t(context, 'TOTAL_RECORD_DOWNLOAD'): '$total/$total',
+        tr(context, 'TOTAL_RECORD_DOWNLOAD'): '$total/$total',
       },
       onDone: () {
         Navigator.of(ctx).pop();
@@ -308,17 +231,17 @@ void _showDownloadFailed(
     barrierDismissible: false,
     builder: (ctx) => Popup(
       type: PopUpType.alert,
-      title: _t(context, 'CORE_COMMON_FAILED_TO_CHECK_DATA'),
+      title: tr(context, 'CORE_COMMON_FAILED_TO_CHECK_DATA'),
       titleIcon: Icon(Icons.warning,
           size: spacer8, color: theme.colorTheme.alert.error),
-      description: _t(context, 'CORE_COMMON_FAILED_TO_CHECK_DATA_DESC'),
+      description: tr(context, 'CORE_COMMON_FAILED_TO_CHECK_DATA_DESC'),
       onCrossTap: closePopups,
       actions: [
-        button(_t(context, 'SYNC_DIALOG_RETRY_BUTTON_LABEL'), () {
+        button(tr(context, 'SYNC_DIALOG_RETRY_BUTTON_LABEL'), () {
           closePopups();
           runBoundaryDownload(context, boundaries, goHome: goHome);
         }),
-        button(_t(context, 'CORE_COMMON_PROCEED_WITHOUT_DOWNLOAD'), () {
+        button(tr(context, 'CORE_COMMON_PROCEED_WITHOUT_DOWNLOAD'), () {
           closePopups();
           goHome();
         }, primary: false),
@@ -372,7 +295,7 @@ class _DownloadProgress extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-                _t(context,
+                tr(context,
                     progress >= 1.0 ? 'DOWNLOAD_COMPLETED' : 'CORE_COMMON_DOWNLOADING'),
                 style: textStyle),
             Text('$done/$total',
@@ -402,8 +325,8 @@ class _DownloadAcknowledgement extends StatelessWidget {
             const EdgeInsets.only(left: spacer4, right: spacer4, top: spacer4),
         child: PanelCard(
           type: PanelType.success,
-          title: _t(context, 'DATA_DOWNLOADED_SUCCESS_LABEL'),
-          description: _t(context, 'DATA_DOWNLOADED_SUCCESS_DESC'),
+          title: tr(context, 'DATA_DOWNLOADED_SUCCESS_LABEL'),
+          description: tr(context, 'DATA_DOWNLOADED_SUCCESS_DESC'),
           additionWidgets: [
             for (final r in rows.entries)
               Padding(
@@ -421,103 +344,12 @@ class _DownloadAcknowledgement extends StatelessWidget {
             DigitButton(
               type: DigitButtonType.primary,
               size: DigitButtonSize.large,
-              label: _t(context, 'ACKNOWLEDGEMENT_SUCCESS_ACTION_LABEL_TEXT'),
+              label: tr(context, 'ACKNOWLEDGEMENT_SUCCESS_ACTION_LABEL_TEXT'),
               onPressed: onDone,
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Downloads beneficiary IDs, with a progress dialog (the app's
-/// BeneficiaryIdDownSyncPage).
-Future<int> runIdDownload(BuildContext context) async {
-  final account = context.read<DigitAccount>();
-  final navigator = Navigator.of(context);
-  final progress = ValueNotifier<String>('');
-  unawaited(showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) => ValueListenableBuilder<String>(
-      valueListenable: progress,
-      builder: (ctx, text, _) => DigitSyncDialogContent(
-        type: DialogType.inProgress,
-        label: '${_t(context, 'DOWNLOAD_BENEFICIARY_IDS')}\n$text',
-      ),
-    ),
-  ));
-  Object? error;
-  var count = 0;
-  try {
-    count = await PreviewSync.downloadBeneficiaryIds(context, account,
-        onProgress: (done, all) => progress.value = '$done / $all');
-  } catch (e) {
-    error = e;
-    debugPrint('Beneficiary ID download failed: $e');
-  }
-  navigator.pop();
-  if (context.mounted) {
-    await DigitSyncDialog.show(
-      context,
-      type: error == null ? DialogType.complete : DialogType.failed,
-      barrierDismissible: true,
-      label: error == null
-          ? '${_t(context, 'TOTAL_BENEFICIARY_IDS')}: $count'
-          : '${_t(context, 'FAILED_BENEFICIARY_IDS')}\n$error',
-      primaryAction: DigitDialogActions(
-        label: _t(context, 'SYNC_DIALOG_CLOSE_BUTTON_LABEL'),
-        action: (ctx) => Navigator.pop(ctx),
-      ),
-    );
-  }
-  return count;
-}
-
-/// "N records to sync" on home, as in the app.
-class PendingSyncCard extends StatefulWidget {
-  const PendingSyncCard({super.key});
-
-  @override
-  State<PendingSyncCard> createState() => _PendingSyncCardState();
-}
-
-class _PendingSyncCardState extends State<PendingSyncCard> {
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    // Records are saved on other screens; recount every few seconds.
-    _timer = Timer.periodic(
-        const Duration(seconds: 3), (_) => mounted ? setState(() {}) : null);
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: syncChanges,
-      builder: (context, _, __) {
-        final count = PreviewSync.pendingCount(
-            context.read<DigitAccount>().userUuid ?? '');
-        if (count == 0) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.all(spacer2),
-          child: InfoCard(
-            type: InfoType.info,
-            title: _t(context, 'DATA_SYNC_INFO_LABEL'),
-            description: _t(context, 'DATA_SYNC_INFO_CONTENT')
-                .replaceAll('{}', '$count'),
-          ),
-        );
-      },
     );
   }
 }

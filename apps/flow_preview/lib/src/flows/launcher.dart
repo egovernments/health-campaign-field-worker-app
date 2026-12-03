@@ -8,13 +8,13 @@ import 'package:digit_flow_builder/router/flow_builder_routes.gm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'app_actions/app_actions.dart';
-import 'config_loader.dart';
-import 'digit_account.dart';
-import 'localization.dart';
-import 'messages_loader.dart';
-import 'repositories.dart';
-import 'session.dart';
+import 'package:flow_preview/src/flows/app_actions/app_actions.dart';
+import 'package:flow_preview/src/flows/config_loader.dart';
+import 'package:flow_preview/src/account/digit_account.dart';
+import 'package:flow_preview/src/core/localization.dart';
+import 'package:flow_preview/src/messages/messages_loader.dart';
+import 'package:flow_preview/src/data/repositories.dart';
+import 'package:flow_preview/src/core/session.dart';
 
 /// The module last opened with [launchModule] (embed mode restarts it when
 /// the console sends a new draft).

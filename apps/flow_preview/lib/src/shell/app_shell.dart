@@ -8,12 +8,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:digit_ui_components/digit_components.dart'
     show Toast, ToastType;
 
-import 'browser_storage_stub.dart'
-    if (dart.library.js_interop) 'browser_storage_web.dart' show isOnline;
-import 'digit_account.dart';
-import 'embed/embed.dart';
-import 'localization.dart';
-import 'router.dart';
+import 'package:flow_preview/src/core/platform/browser.dart' show isOnline;
+import 'package:flow_preview/src/account/digit_account.dart';
+import 'package:flow_preview/src/embed/embed.dart';
+import 'package:flow_preview/src/core/localization.dart';
+import 'package:flow_preview/src/shell/router.dart';
 
 /// The app bar every signed-in screen has in the field worker app
 /// (pages/authenticated.dart, AuthenticatedPageWrapper): primary2 colour,
