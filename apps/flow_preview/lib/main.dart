@@ -143,9 +143,12 @@ class _FlowPreviewAppState extends State<FlowPreviewApp> {
           providers: [
             BlocProvider(
               create: (_) => LocationBloc(
-                location: Uri.base.queryParameters['gps'] == 'real'
-                    ? Location()
-                    : PreviewLocation(),
+                // The device's real GPS (browser geolocation), as the app.
+                // `?gps=fake` gives a fixed sample position instead, for
+                // trying GPS fields on a desktop without a location.
+                location: Uri.base.queryParameters['gps'] == 'fake'
+                    ? PreviewLocation()
+                    : Location(),
               ),
             ),
             BlocProvider(

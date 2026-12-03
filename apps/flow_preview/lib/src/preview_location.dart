@@ -8,7 +8,8 @@ import 'package:location/location.dart';
 /// reviewer's real location is never read.
 ///
 /// Only the calls LocationBloc (digit_ui_components) makes are implemented.
-/// Open the preview with `?gps=real` to use the browser's real GPS instead.
+/// Used only when the preview is opened with `?gps=fake`; otherwise the
+/// browser's real GPS is used, as the app uses the device's.
 class PreviewLocation implements Location {
   /// Geographic centre of Nigeria (public reference point), matching the
   /// default boundary hierarchy; not a real household.
