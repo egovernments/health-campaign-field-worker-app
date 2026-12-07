@@ -12,9 +12,9 @@ import 'package:digit_ui_components/widgets/atoms/pop_up_card.dart';
 import 'package:digit_ui_components/widgets/molecules/panel_cards.dart';
 import 'package:digit_ui_components/widgets/molecules/show_pop_up.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:digit_ui_components/widgets/atoms/digit_loader.dart';
 import 'package:lottie/lottie.dart';
 
+import 'package:flow_preview/src/core/popups.dart';
 import 'package:flow_preview/src/account/digit_account.dart';
 import 'package:flow_preview/src/core/ui.dart';
 import 'package:flow_preview/src/sync/upload/preview_sync.dart';
@@ -55,7 +55,7 @@ Future<void> runBoundaryDownload(
 
   // Records not yet uploaded: the app asks to sync first.
   if (PreviewSync.pendingCount(account.userUuid ?? '') > 0) {
-    showCustomPopup(
+    showPreviewPopup(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Popup(
@@ -75,7 +75,7 @@ Future<void> runBoundaryDownload(
     return;
   }
 
-  DigitLoaders.overlayLoader(
+  showPreviewLoader(
       context: context, label: t('CORE_COMMON_FETCHING_DATA'));
   int batchSize;
   Map<String, int> counts;
@@ -95,7 +95,7 @@ Future<void> runBoundaryDownload(
   final total = counts.values.fold(0, (a, b) => a + b);
 
   if (total == 0) {
-    showCustomPopup(
+    showPreviewPopup(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Popup(
@@ -117,7 +117,7 @@ Future<void> runBoundaryDownload(
     return;
   }
 
-  showCustomPopup(
+  showPreviewPopup(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => Popup(
@@ -164,7 +164,7 @@ Future<void> _download(
 }) async {
   final account = context.read<DigitAccount>();
   final progress = ValueNotifier<(int, int)>((0, counts.values.first));
-  showCustomPopup(
+  showPreviewPopup(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => Popup(title: '', additionalWidgets: [
@@ -226,7 +226,7 @@ void _showDownloadFailed(
   required VoidCallback closePopups,
 }) {
   final theme = Theme.of(context);
-  showCustomPopup(
+  showPreviewPopup(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => Popup(

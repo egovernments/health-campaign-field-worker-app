@@ -415,7 +415,7 @@ packages:
     description:
       path: "flutter/digit-ui-components/digit_components"
       ref: "UI/ux-audit-hcm-app-2005"
-      resolved-ref: d61e42a702c67d704e3ff2d924619de4fc7aa7a4
+      resolved-ref: eb088c44fd292974e2e9dd053a7285b458b7262a
       url: "https://github.com/egovernments/DIGIT-UI-LIBRARIES"
     source: git
     version: "0.3.3"

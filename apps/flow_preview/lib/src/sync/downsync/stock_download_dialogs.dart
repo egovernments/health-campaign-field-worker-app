@@ -13,6 +13,7 @@ import 'package:digit_ui_components/widgets/molecules/show_pop_up.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:flow_preview/src/core/popups.dart';
 import 'package:flow_preview/src/account/digit_account.dart';
 import 'package:flow_preview/src/core/ui.dart';
 import 'package:flow_preview/src/sync/beneficiary_ids/beneficiary_id_widgets.dart'
@@ -30,7 +31,7 @@ Future<void> runStockDownload(BuildContext context) async {
   void closePopups() => root.popUntil((route) => route is! PopupRoute);
   String t(String key) => tr(context, key);
 
-  showCustomPopup(
+  showPreviewPopup(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => Popup(
@@ -70,7 +71,7 @@ Future<void> runStockDownload(BuildContext context) async {
   }
 
   final theme = Theme.of(context);
-  showCustomPopup(
+  showPreviewPopup(
     context: context,
     builder: (ctx) => Popup(
       title: t('STOCK_DATA_FOUND'),
@@ -109,7 +110,7 @@ Future<void> _download(
   required VoidCallback closePopups,
 }) async {
   final progress = ValueNotifier<(int, int)>((0, total));
-  showCustomPopup(
+  showPreviewPopup(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => Popup(title: '', additionalWidgets: [

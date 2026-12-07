@@ -12,6 +12,7 @@ import 'package:digit_ui_components/widgets/atoms/pop_up_card.dart';
 import 'package:digit_ui_components/widgets/molecules/show_pop_up.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:flow_preview/src/core/popups.dart';
 import 'package:flow_preview/src/core/platform/browser.dart' show isOnline;
 import 'package:flow_preview/src/account/digit_account.dart';
 import 'package:flow_preview/src/core/ui.dart';
@@ -27,7 +28,7 @@ Future<void> runManualSync(BuildContext context) async {
   final userId = account.userUuid ?? '';
   // As the app's attemptSyncUp: no connection, no sync.
   if (!isOnline()) {
-    showCustomPopup(
+    showPreviewPopup(
       context: context,
       builder: (ctx) => Popup(
         title: tr(context, 'CORE_COMMON_CONNECTION_LABEL'),

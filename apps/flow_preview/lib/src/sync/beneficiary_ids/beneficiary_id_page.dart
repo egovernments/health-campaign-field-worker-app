@@ -15,6 +15,7 @@ import 'package:digit_ui_components/widgets/molecules/show_pop_up.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:flow_preview/src/core/popups.dart';
 import 'package:flow_preview/src/app/app.dart' show PreviewAppHeader;
 import 'package:flow_preview/src/account/digit_account.dart';
 import 'package:flow_preview/src/core/localization.dart';
@@ -88,7 +89,7 @@ class _BeneficiaryIdPageState extends State<BeneficiaryIdPage> {
     // As the app's UniqueIdBloc noInternet state.
     if (!isOnline()) {
       final theme = Theme.of(context);
-      showCustomPopup(
+      showPreviewPopup(
         context: context,
         builder: (ctx) => Popup(
           type: PopUpType.alert,
@@ -125,7 +126,7 @@ class _BeneficiaryIdPageState extends State<BeneficiaryIdPage> {
     final account = context.read<DigitAccount>();
     final navigator = Navigator.of(context, rootNavigator: true);
     final progress = ValueNotifier<String?>(null);
-    showCustomPopup(
+    showPreviewPopup(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Popup(
@@ -170,7 +171,7 @@ class _BeneficiaryIdPageState extends State<BeneficiaryIdPage> {
       return;
     }
     final theme = Theme.of(context);
-    showCustomPopup(
+    showPreviewPopup(
       context: context,
       builder: (ctx) => Popup(
         type: PopUpType.alert,
