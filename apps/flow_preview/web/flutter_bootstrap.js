@@ -80,6 +80,15 @@ for (const C of [window.HTMLCanvasElement, window.OffscreenCanvas]) {
 // The build is "auto" (both renderers), so the loader cannot be told which
 // one; the engine reads window.flutterWebRenderer at start instead.
 window.flutterWebRenderer = renderer;
+// For an "auto" build the loader leaves CanvasKit to the engine, which only
+// asks for it once main.dart.js has downloaded and started: two big
+// downloads one after the other. Marked as a CanvasKit build, the loader
+// fetches CanvasKit (the right variant for this browser) alongside
+// main.dart.js, and the engine uses that copy.
+if (renderer === 'canvaskit') {
+  _flutter.buildConfig.builds = _flutter.buildConfig.builds.map((b) =>
+    b.renderer === 'auto' ? Object.assign({}, b, { renderer: 'canvaskit' }) : b);
+}
 _flutter.loader.load({
   config: { canvasKitBaseUrl: "canvaskit/" },
 });

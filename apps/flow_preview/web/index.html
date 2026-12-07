@@ -34,8 +34,49 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>HCM Field Worker</title>
+
+  <!-- The app's code; the loader asks for it once flutter_bootstrap.js runs,
+       so fetch it now, alongside the bootstrap. -->
+  <link rel="preload" href="main.dart.js" as="script">
+
+  <!-- Loading screen until Flutter draws its first frame: on a phone the
+       first load fetches about 5 MB (app code and CanvasKit), and the page
+       was blank white meanwhile. -->
+  <style>
+    html, body { margin: 0; background: #eeeeee; }
+    #flow-preview-loading {
+      position: fixed; inset: 0; z-index: 1;
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 16px;
+      background: #eeeeee; color: #0b4b66;
+      font: 500 16px/1.4 Roboto, system-ui, sans-serif;
+      transition: opacity .2s;
+    }
+    #flow-preview-loading .spinner {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 4px solid #d6d5d4; border-top-color: #c84c0e;
+      animation: flow-preview-spin .9s linear infinite;
+    }
+    @keyframes flow-preview-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      #flow-preview-loading .spinner { animation-duration: 3s; }
+    }
+  </style>
 </head>
 <body>
+  <div id="flow-preview-loading" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <div>Loading HCM…</div>
+  </div>
+  <script>
+    // Flutter fires this when its first frame is on screen.
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('flow-preview-loading');
+      if (!el) return;
+      el.style.opacity = '0';
+      setTimeout(function () { el.remove(); }, 250);
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
