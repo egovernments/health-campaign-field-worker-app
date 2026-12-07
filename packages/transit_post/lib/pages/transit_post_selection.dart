@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:digit_scanner/digit_scanner.dart';
 import 'package:digit_scanner/pages/qr_scanner.dart';
+import 'package:digit_scanner/router/digit_scanner_router.gm.dart';
 import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/services/location_bloc.dart';
 import 'package:digit_ui_components/utils/component_utils.dart';
@@ -193,8 +194,12 @@ class TransitPostSelectionPageState
                                     isGS1code: true,
                                     singleValue: true,
                                   ),
-                                  settings:
-                                      const RouteSettings(name: '/qr-scanner'),
+                                  // settings:
+                                  //     const RouteSettings(name: '/qr-scanner'),
+                                  // Same name as when the scanner is opened
+                                  // through the router (telemetry).
+                                  settings: const RouteSettings(
+                                      name: DigitScannerRoute.name),
                                 ),
                               );
                               if (context.mounted) {

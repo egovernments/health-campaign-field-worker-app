@@ -244,6 +244,9 @@ class _IntroScreen extends StatelessWidget {
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
+                    // Named so apps can track this screen in telemetry.
+                    settings:
+                        const RouteSettings(name: BeforeWeBeginPage.routeName),
                     builder: (_) => BeforeWeBeginPage(onContinue: onStart),
                   ),
                 );
@@ -1003,6 +1006,7 @@ class _MaxUsersScreen extends StatelessWidget {
 /// Full-page instructions shown after tapping enrollment Continue, before
 /// the actual face capture starts. Matches the HCM "Before We Begin" design.
 class BeforeWeBeginPage extends StatelessWidget {
+  static const routeName = 'FaceEnrollmentIntroRoute';
   final VoidCallback onContinue;
 
   const BeforeWeBeginPage({super.key, required this.onContinue});
