@@ -287,6 +287,90 @@ void main() {
     });
   });
 
+  group('entering a module', () {
+    final appWithSteps = TrackingPolicy.forModule(ScreenTracker.appModule, {
+      'enabled': true,
+      'track': ['screens', 'navigation', 'timeOnScreen'],
+    });
+
+    testWidgets('the step from an APP screen into the module is sent as APP',
+        (tester) async {
+      final fake = _FakeTelemetry();
+      final tracker = ScreenTracker(service: fake, appPolicy: appWithSteps);
+
+      tracker.homeShown(_home);
+      await tester.pump();
+      tracker.screenShown('CurrentBoundaryRoute', forward: true);
+      await tester.pump();
+      tracker.moduleOpened('HOUSEHOLDSTRATEGY',
+          policy: _policy(module: 'HOUSEHOLDSTRATEGY'));
+      tracker.screenShown('searchBeneficiary',
+          forward: true, isFlowScreen: true);
+      await tester.pump();
+
+      expect(fake.steps(), [
+        '$_home → CurrentBoundaryRoute (forward)',
+        'CurrentBoundaryRoute → searchBeneficiary (forward)',
+      ]);
+      final entry = fake.events.last.properties;
+      expect(entry['module'], 'APP');
+      expect(entry['seconds_on_screen'], isA<double>());
+      // The first screen itself belongs to the module.
+      expect(fake.screenProperties.last['module'], 'HOUSEHOLDSTRATEGY');
+    });
+
+    testWidgets('not sent when the APP rules have no navigation',
+        (tester) async {
+      final fake = _FakeTelemetry();
+      final tracker = ScreenTracker(service: fake, appPolicy: _appPolicy);
+
+      tracker.homeShown(_home);
+      await tester.pump();
+      tracker.moduleOpened('HOUSEHOLDSTRATEGY',
+          policy: _policy(module: 'HOUSEHOLDSTRATEGY'));
+      tracker.screenShown('searchBeneficiary',
+          forward: true, isFlowScreen: true);
+      await tester.pump();
+
+      expect(fake.events, isEmpty);
+      expect(fake.screens, [_home, 'searchBeneficiary']);
+    });
+
+    testWidgets('no entry step when switching from another module',
+        (tester) async {
+      final fake = _FakeTelemetry();
+      final tracker = ScreenTracker(service: fake, appPolicy: appWithSteps);
+
+      tracker.moduleOpened('AEFI', policy: _policy());
+      tracker.screenShown('aefiOverview', forward: true, isFlowScreen: true);
+      await tester.pump();
+      tracker.moduleOpened('HOUSEHOLDSTRATEGY',
+          policy: _policy(module: 'HOUSEHOLDSTRATEGY'));
+      tracker.screenShown('searchBeneficiary',
+          forward: true, isFlowScreen: true);
+      await tester.pump();
+
+      expect(fake.events, isEmpty);
+    });
+
+    testWidgets('no step when home is back before any module screen',
+        (tester) async {
+      final fake = _FakeTelemetry();
+      final tracker = ScreenTracker(service: fake, appPolicy: appWithSteps);
+
+      tracker.homeShown(_home);
+      await tester.pump();
+      tracker.moduleOpened('HOUSEHOLDSTRATEGY',
+          policy: _policy(module: 'HOUSEHOLDSTRATEGY'));
+      tracker.homeShown(_home);
+      await tester.pump();
+      tracker.screenShown('ProfileRoute', forward: true);
+      await tester.pump();
+
+      expect(fake.steps(), ['$_home → ProfileRoute (forward)']);
+    });
+  });
+
   group('taps', () {
     const allWithActions = [
       'screens',

@@ -25,7 +25,8 @@ import 'tracking_policy.dart';
 /// A module runs from [moduleOpened] until the home screen is back on top,
 /// and is tracked as its own policy allows. Screens outside any module
 /// (login, home, profile, ...) belong to module [appModule] and are tracked
-/// as [appPolicy] allows.
+/// as [appPolicy] allows. The step from an APP screen (e.g. home) into a
+/// module's first screen is sent as [appModule], as [appPolicy] allows.
 ///
 /// Route callbacks for one navigation (e.g. "pop back, then push") arrive one
 /// by one in the same frame. They are recorded once at the end of the frame
@@ -66,6 +67,12 @@ class ScreenTracker with WidgetsBindingObserver {
   /// Time spent on [_current], paused while the app is in the background.
   final Stopwatch _onScreen = Stopwatch();
 
+  /// The APP screen the user left when a module was opened, and the seconds
+  /// spent on it. The step from it into the module is sent under the APP
+  /// rules when the module's first screen appears.
+  String? _entryFrom;
+  double _entrySeconds = 0;
+
   /// The route on top at the end of this frame. Earlier routes in the same
   /// frame are overwritten, because the user never saw them.
   TelemetryRoute? _landedOn;
@@ -97,6 +104,10 @@ class ScreenTracker with WidgetsBindingObserver {
   /// Called when module [module] (e.g. `AEFI`) is opened. [policy] says what
   /// may be sent for it; without one, nothing is sent until home.
   void moduleOpened(String module, {TrackingPolicy? policy}) {
+    // Leaving an APP screen (e.g. home) for a module: remember it for the
+    // entry step. Not when switching from another module.
+    _entryFrom = _module == null ? _current : null;
+    _entrySeconds = _secondsOnScreen();
     _module = module;
     _modulePolicy = policy ?? TrackingPolicy.off;
     _current = null;
@@ -151,6 +162,7 @@ class ScreenTracker with WidgetsBindingObserver {
     final screen = landed.key;
 
     if (landed.isHome) {
+      _entryFrom = null; // module left before any of its screens appeared
       if (_module == null && _current == screen) return;
       if (_current != null) _recordStep(home, forward: false);
       _module = null;
@@ -175,7 +187,19 @@ class ScreenTracker with WidgetsBindingObserver {
       return;
     }
 
-    if (_current != null) _recordStep(screen, forward: forward);
+    final entryFrom = _entryFrom;
+    _entryFrom = null;
+    if (entryFrom != null) {
+      // First screen of a module opened from an APP screen: the step belongs
+      // to APP and follows the APP rules.
+      _sendStep(entryFrom, screen,
+          forward: true,
+          module: appModule,
+          policy: appPolicy,
+          seconds: _entrySeconds);
+    } else if (_current != null) {
+      _recordStep(screen, forward: forward);
+    }
     _show(screen, landed.params);
   }
 
@@ -192,8 +216,6 @@ class ScreenTracker with WidgetsBindingObserver {
         TelemetryEvents.module: module,
         TelemetryEvents.screen: screen,
       };
-      _debugLogEvent(
-          TelemetryEvents.screenViewed, props); // TEMP: revert before PR
       _telemetry.screen(screen, properties: props);
     }
     _current = screen;
@@ -242,19 +264,37 @@ class ScreenTracker with WidgetsBindingObserver {
       if (actionTypes.isNotEmpty)
         TelemetryEvents.actionTypes: actionTypes.join(','),
     };
-    _debugLogEvent(TelemetryEvents.action, props); // TEMP: revert before PR
     _telemetry.track(TelemetryEvents.action, properties: props);
   }
 
   static bool _isPlainValue(Object? value) =>
       value is String || value is num || value is bool;
 
-  /// Sends `navigated` from [_current] to [to], if the active policy allows
-  /// it for either screen.
-  void _recordStep(String to, {required bool forward}) {
-    final from = _current!;
-    final module = _activeModule;
-    final policy = _activePolicy;
+  /// Sends `navigated` from [_current] to [to] for the active module, if its
+  /// policy allows it for either screen.
+  void _recordStep(String to, {required bool forward}) => _sendStep(
+        _current!,
+        to,
+        forward: forward,
+        module: _activeModule,
+        policy: _activePolicy,
+        seconds: _secondsOnScreen(),
+      );
+
+  /// Seconds spent on [_current] so far, to one decimal.
+  double _secondsOnScreen() =>
+      (_onScreen.elapsedMilliseconds / 100).round() / 10;
+
+  /// Sends `navigated` from [from] to [to] as [module], if [policy] allows it
+  /// for either screen. [seconds] is the time spent on [from].
+  void _sendStep(
+    String from,
+    String to, {
+    required bool forward,
+    required String module,
+    required TrackingPolicy policy,
+    required double seconds,
+  }) {
     final capability =
         forward ? TrackCapability.navigation : TrackCapability.backNavigation;
     bool allowed(TrackCapability c) =>
@@ -270,17 +310,8 @@ class ScreenTracker with WidgetsBindingObserver {
           forward ? TelemetryEvents.forward : TelemetryEvents.back,
       if (policy.allows(TrackCapability.timeOnScreen,
           module: module, screen: from))
-        TelemetryEvents.secondsOnScreen:
-            (_onScreen.elapsedMilliseconds / 100).round() / 10,
+        TelemetryEvents.secondsOnScreen: seconds,
     };
-    _debugLogEvent(TelemetryEvents.navigated, props); // TEMP: revert before PR
     _telemetry.track(TelemetryEvents.navigated, properties: props);
-  }
-
-  // TEMP: revert before PR. Prints each event the tracker sends (debug
-  // builds only) so the exact sequence can be checked in logcat. Properties
-  // are shown before DigitTelemetry adds its common ones.
-  static void _debugLogEvent(String event, Map<String, Object?> props) {
-    if (kDebugMode) debugPrint('TELEMETRY_EVENT $event $props');
   }
 }

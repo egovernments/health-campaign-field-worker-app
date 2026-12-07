@@ -1,3 +1,7 @@
+## Unreleased
+
+* `ScreenTracker`: the step from an APP screen (e.g. home or boundary selection) into a module's first screen is sent as `navigated` with module `APP`, as `appPolicy` allows (it was not sent: opening a module cleared the current screen). Not sent when switching from another module, or when home is back before any module screen
+
 ## 0.0.1
 
 * One front door: `DigitTelemetry` (`DigitTelemetry.instance`) is the only API app code calls: setup, user, `moduleOpened`, `routeObserver`, `actionTapped`, `track`. Internals (`TelemetrySender`, `ScreenTracker`, `TelemetryRouteObserver`) are not exported
