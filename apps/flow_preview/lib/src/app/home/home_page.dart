@@ -82,8 +82,8 @@ class _HomeStockBalance extends StatelessWidget {
   return _moduleTiles[name] ?? (Icons.apps, 'HOME_${name}_LABEL');
 }
 
-/// Configs that are not home-screen tiles: app pages, and HOUSEHOLDSTRATEGY
-/// ("Enumeration & Vaccination"), which the preview does not show.
+/// Configs that are not tiles of their own: app pages, and HOUSEHOLDSTRATEGY,
+/// which the polio "Enumeration & Immunisation" card opens.
 const _notHomeModules = {'PERMISSIONHANDLER', 'HOUSEHOLDSTRATEGY'};
 
 /// Same layout as the app's HomePage: header, a grid of module tiles and
@@ -113,8 +113,12 @@ class AppHomePage extends StatelessWidget {
   /// in the app, and say so when tapped.
   List<Widget> _roleActionCards(BuildContext context, DigitAccount account,
       List<Map<String, dynamic>> configs, bool isPolio) {
-    Map<String, dynamic>? configFor(List<String> names) => configs
-        .where((c) => names.contains('${c['name']}'.toUpperCase()))
+    // The first of [names] the project has, in that order.
+    Map<String, dynamic>? configFor(List<String> names) => names
+        .map((n) => configs
+            .where((c) => '${c['name']}'.toUpperCase() == n)
+            .firstOrNull)
+        .nonNulls
         .firstOrNull;
     Widget module(IconData icon, String label, List<String> names) {
       final c = configFor(names);
@@ -145,7 +149,12 @@ class AppHomePage extends StatelessWidget {
             isPolio
                 ? 'HOME_POLIO_REGISTRATION_LABEL'
                 : 'HOME_BENEFICIARY_LABEL',
-            const ['REGISTRATION']),
+            // Polio ("Enumeration & Immunisation") runs the
+            // HOUSEHOLDSTRATEGY flow, as the app's outside_household branch
+            // does; polio projects have no REGISTRATION config.
+            isPolio
+                ? const ['HOUSEHOLDSTRATEGY', 'REGISTRATION']
+                : const ['REGISTRATION']),
       ),
       (
         'HOME_TRANSIT_POST_LABEL',
@@ -299,12 +308,16 @@ class AppHomePage extends StatelessWidget {
     return ListenableBuilder(
       listenable: account,
       builder: (context, _) {
-        final configs = account.homeConfigs
+        // Every usable config, for the role cards to pick from; the tiles
+        // shown when there are no role actions leave out the non-home ones.
+        final moduleConfigs = account.homeConfigs
             .where((c) =>
-                !_notHomeModules.contains(c['name']) &&
                 c['disabled'] != true &&
                 c['flows'] is List &&
                 (c['flows'] as List).isNotEmpty)
+            .toList();
+        final configs = moduleConfigs
+            .where((c) => !_notHomeModules.contains(c['name']))
             .toList();
         // After the modules, in the app's order: Sync data, Beneficiary ID
         // (download), Stock sync data (for the roles the app downloads stock
@@ -354,7 +367,7 @@ class AppHomePage extends StatelessWidget {
         // order, each shown when its label is one of the actions. Without
         // them (console embed), a tile per config, then the app's extras.
         final tiles = account.signedIn && account.roleActions != null
-            ? _roleActionCards(context, account, configs, isPolio)
+            ? _roleActionCards(context, account, moduleConfigs, isPolio)
             : [
                 for (final c in configs) _configTile(context, c),
                 ...extraTiles,
