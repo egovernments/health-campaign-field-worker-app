@@ -130,9 +130,10 @@ class PreviewRepositories extends StatelessWidget {
   }
 }
 
-/// Search graph used by the registration module in the field worker app
-/// (apps/health_campaign_field_worker_app/lib/pages/home.dart). The preview
-/// uses it for every config so searches across linked records work.
+/// Search graph used by the registration and complaints modules in the field
+/// worker app (apps/health_campaign_field_worker_app/lib/pages/home.dart).
+/// The preview uses it for every config so searches across linked records
+/// work.
 List<RelationshipMapping> previewRelationships(BeneficiaryType type) => [
       const RelationshipMapping(
           from: 'name',
@@ -169,6 +170,17 @@ List<RelationshipMapping> previewRelationships(BeneficiaryType type) => [
           to: 'hFReferral',
           localKey: 'identifierId',
           foreignKey: 'beneficiaryId'),
+      // Complaints, as the app's complaints module sets them up.
+      const RelationshipMapping(
+          from: 'pgrComplainant',
+          to: 'pgrService',
+          localKey: 'complaintClientReferenceId',
+          foreignKey: 'clientReferenceId'),
+      const RelationshipMapping(
+          from: 'address',
+          to: 'pgrService',
+          localKey: 'relatedClientReferenceId',
+          foreignKey: 'clientReferenceId'),
       if (type == BeneficiaryType.household)
         const RelationshipMapping(
           from: 'projectBeneficiary',
@@ -212,6 +224,26 @@ const List<NestedModelMapping> previewNestedMappings = [
   NestedModelMapping(
     rootModel: 'household',
     fields: {
+      'address': NestedFieldMapping(
+        table: 'address',
+        localKey: 'clientReferenceId',
+        foreignKey: 'relatedClientReferenceId',
+        type: NestedMappingType.one,
+      ),
+    },
+  ),
+  // A complaint's complainant and address are required fields of
+  // PgrServiceModel: without them every complaint row fails to convert and
+  // is dropped, so the complaint inbox stayed empty.
+  NestedModelMapping(
+    rootModel: 'pgrService',
+    fields: {
+      'user': NestedFieldMapping(
+        table: 'pgrComplainant',
+        localKey: 'clientReferenceId',
+        foreignKey: 'complaintClientReferenceId',
+        type: NestedMappingType.one,
+      ),
       'address': NestedFieldMapping(
         table: 'address',
         localKey: 'clientReferenceId',
