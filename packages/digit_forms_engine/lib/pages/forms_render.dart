@@ -25,6 +25,7 @@ import '../helper/form_builder_helper.dart';
 import '../helper/validator_helper.dart';
 import '../models/property_schema/property_schema.dart';
 import '../models/schema_object/schema_object.dart';
+import '../telemetry/forms_engine_events.dart';
 import '../utils/gps_warmup.dart';
 import '../utils/screen_protection_manager.dart';
 import '../utils/utils.dart';
@@ -98,6 +99,17 @@ class _FormsRenderPageState extends LocalizedState<FormsRenderPage> {
       _holdsGpsWarmup = true;
       GpsWarmup.instance.acquire();
     }
+  }
+
+  /// Reports a tap on one of [page]'s buttons when its `analytics` block
+  /// tracks it (see [FormsEngineEvents]). [pageName] defaults to this page.
+  void _pageButtonTapped(PropertySchema? page, String button,
+      {String? pageName}) {
+    FormsEngineEvents.pageButtonTapped(
+      analytics: page?.analytics,
+      page: pageName ?? widget.pageName,
+      button: button,
+    );
   }
 
   /// Update screen protection based on the current page's preventScreenCapture flag
@@ -294,6 +306,13 @@ class _FormsRenderPageState extends LocalizedState<FormsRenderPage> {
 
                               // Set flag synchronously FIRST to block rapid taps
                               _isSubmitting = true;
+
+                              _pageButtonTapped(
+                                schema,
+                                index < schemaObject.pages.length - 1
+                                    ? FormsEngineEvents.next
+                                    : FormsEngineEvents.submit,
+                              );
 
                               // Then update UI
                               setState(() {});
@@ -655,6 +674,8 @@ class _FormsRenderPageState extends LocalizedState<FormsRenderPage> {
                                                             .showAlertPopUp!
                                                             .primaryActionLabel),
                                                     onPressed: () {
+                                                      _pageButtonTapped(
+                                                          schema, FormsEngineEvents.alertPrimary);
                                                       context
                                                           .read<FormsBloc>()
                                                           .add(FormsSubmitEvent(
@@ -685,6 +706,8 @@ class _FormsRenderPageState extends LocalizedState<FormsRenderPage> {
                                                             .showAlertPopUp!
                                                             .secondaryActionLabel),
                                                     onPressed: () {
+                                                      _pageButtonTapped(
+                                                          schema, FormsEngineEvents.alertSecondary);
                                                       Navigator.of(
                                                         ctx,
                                                         rootNavigator: true,
@@ -825,6 +848,8 @@ class _FormsRenderPageState extends LocalizedState<FormsRenderPage> {
                                                     schema.showAlertPopUp!
                                                         .primaryActionLabel),
                                                 onPressed: () {
+                                                  _pageButtonTapped(
+                                                      schema, FormsEngineEvents.alertPrimary);
                                                   context.read<FormsBloc>().add(
                                                       FormsSubmitEvent(
                                                           isEdit: widget.isEdit,
@@ -849,6 +874,8 @@ class _FormsRenderPageState extends LocalizedState<FormsRenderPage> {
                                                     schema.showAlertPopUp!
                                                         .secondaryActionLabel),
                                                 onPressed: () {
+                                                  _pageButtonTapped(
+                                                      schema, FormsEngineEvents.alertSecondary);
                                                   Navigator.of(
                                                     ctx,
                                                     rootNavigator: true,
@@ -897,6 +924,7 @@ class _FormsRenderPageState extends LocalizedState<FormsRenderPage> {
                               label: localizations
                                   .translate(schema.secondaryActionLabel!),
                               onPressed: () {
+                                _pageButtonTapped(schema, FormsEngineEvents.secondary);
                                 if (schema.showSecondaryAlertPopUp != null) {
                                   _showSecondaryAlertPopUp(
                                     context,
@@ -1223,6 +1251,13 @@ class _FormsRenderPageState extends LocalizedState<FormsRenderPage> {
                         // Set flag synchronously FIRST to block rapid taps
                         _isSubmitting = true;
 
+                        _pageButtonTapped(
+                          schema,
+                          index < schemaObject.pages.length - 1
+                              ? FormsEngineEvents.next
+                              : FormsEngineEvents.submit,
+                        );
+
                         // Then update UI
                         setState(() {});
 
@@ -1378,6 +1413,7 @@ class _FormsRenderPageState extends LocalizedState<FormsRenderPage> {
                         label: localizations
                             .translate(schema.secondaryActionLabel!),
                         onPressed: () {
+                          _pageButtonTapped(schema, FormsEngineEvents.secondary);
                           if (schema.showSecondaryAlertPopUp != null) {
                             _showSecondaryAlertPopUp(
                               context,
@@ -1673,6 +1709,18 @@ class _FormsRenderPageState extends LocalizedState<FormsRenderPage> {
 
                 // Set flag synchronously FIRST to block rapid taps
                 _isSubmitting = true;
+
+                // The summary has no page config of its own: use this page's, else
+                // the last page's (the summary follows it).
+                final summaryPageName =
+                    schemaObject.pages.containsKey(widget.pageName)
+                        ? widget.pageName
+                        : schemaObject.pages.keys.lastOrNull;
+                _pageButtonTapped(
+                  schemaObject.pages[summaryPageName],
+                  FormsEngineEvents.submit,
+                  pageName: summaryPageName,
+                );
 
                 // Then update UI
                 setState(() {});
@@ -1977,6 +2025,8 @@ class _FormsRenderPageState extends LocalizedState<FormsRenderPage> {
                   label:
                       localizations.translate(popUpConfig.primaryActionLabel),
                   onPressed: () {
+                    _pageButtonTapped(
+                        schema, FormsEngineEvents.secondaryAlertPrimary);
                     final hasEmptyMandatory = bodyFields.any((field) =>
                         field.mandatory &&
                         commentController.text.trim().isEmpty);
@@ -2001,6 +2051,8 @@ class _FormsRenderPageState extends LocalizedState<FormsRenderPage> {
                   label:
                       localizations.translate(popUpConfig.secondaryActionLabel),
                   onPressed: () {
+                    _pageButtonTapped(
+                        schema, FormsEngineEvents.secondaryAlertSecondary);
                     Navigator.of(ctx, rootNavigator: true).pop();
                   },
                   type: DigitButtonType.secondary,

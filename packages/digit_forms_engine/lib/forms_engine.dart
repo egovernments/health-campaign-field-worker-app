@@ -44,5 +44,6 @@ export 'blocs/forms/forms.dart';
 export 'json_forms.dart';
 export 'models/property_schema/property_schema.dart';
 export 'models/schema_object/schema_object.dart';
+export 'telemetry/forms_engine_events.dart';
 export 'utils/screen_protection_manager.dart';
 export 'widgets/scanner_comparison_provider.dart';

@@ -107,7 +107,11 @@ mixin _$PropertySchema {
   bool? get showLabelOutsideCard =>
       throw _privateConstructorUsedError; // latLng fields: capture time after which Save is enabled whatever the accuracy
   @JsonKey(fromJson: _popupTimerOrNull)
-  PopupTimer? get popupTimer => throw _privateConstructorUsedError;
+  PopupTimer? get popupTimer =>
+      throw _privateConstructorUsedError; // Tap tracking for this page's or field's buttons, e.g.
+// { "track": true, "id": "save_location", "buttons": ["next"] }.
+// Read by FormsEngineEvents; no block = not tracked.
+  Map<String, dynamic>? get analytics => throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
   @JsonKey(ignore: true)
@@ -182,7 +186,8 @@ abstract class $PropertySchemaCopyWith<$Res> {
       @JsonKey(fromJson: _labelPlaceHoldersOrNull)
       List<LabelPlaceHolder>? descriptionPlaceHolders,
       bool? showLabelOutsideCard,
-      @JsonKey(fromJson: _popupTimerOrNull) PopupTimer? popupTimer});
+      @JsonKey(fromJson: _popupTimerOrNull) PopupTimer? popupTimer,
+      Map<String, dynamic>? analytics});
 
   $DisplayBehaviorCopyWith<$Res>? get displayBehavior;
   $NavigateToConfigCopyWith<$Res>? get navigateTo;
@@ -258,6 +263,7 @@ class _$PropertySchemaCopyWithImpl<$Res, $Val extends PropertySchema>
     Object? descriptionPlaceHolders = freezed,
     Object? showLabelOutsideCard = freezed,
     Object? popupTimer = freezed,
+    Object? analytics = freezed,
   }) {
     return _then(_value.copyWith(
       type: null == type
@@ -460,6 +466,10 @@ class _$PropertySchemaCopyWithImpl<$Res, $Val extends PropertySchema>
           ? _value.popupTimer
           : popupTimer // ignore: cast_nullable_to_non_nullable
               as PopupTimer?,
+      analytics: freezed == analytics
+          ? _value.analytics
+          : analytics // ignore: cast_nullable_to_non_nullable
+              as Map<String, dynamic>?,
     ) as $Val);
   }
 
@@ -643,7 +653,8 @@ abstract class _$$PropertySchemaImplCopyWith<$Res>
       @JsonKey(fromJson: _labelPlaceHoldersOrNull)
       List<LabelPlaceHolder>? descriptionPlaceHolders,
       bool? showLabelOutsideCard,
-      @JsonKey(fromJson: _popupTimerOrNull) PopupTimer? popupTimer});
+      @JsonKey(fromJson: _popupTimerOrNull) PopupTimer? popupTimer,
+      Map<String, dynamic>? analytics});
 
   @override
   $DisplayBehaviorCopyWith<$Res>? get displayBehavior;
@@ -726,6 +737,7 @@ class __$$PropertySchemaImplCopyWithImpl<$Res>
     Object? descriptionPlaceHolders = freezed,
     Object? showLabelOutsideCard = freezed,
     Object? popupTimer = freezed,
+    Object? analytics = freezed,
   }) {
     return _then(_$PropertySchemaImpl(
       type: null == type
@@ -928,6 +940,10 @@ class __$$PropertySchemaImplCopyWithImpl<$Res>
           ? _value.popupTimer
           : popupTimer // ignore: cast_nullable_to_non_nullable
               as PopupTimer?,
+      analytics: freezed == analytics
+          ? _value._analytics
+          : analytics // ignore: cast_nullable_to_non_nullable
+              as Map<String, dynamic>?,
     ));
   }
 }
@@ -993,7 +1009,8 @@ class _$PropertySchemaImpl implements _PropertySchema {
       @JsonKey(fromJson: _labelPlaceHoldersOrNull)
       final List<LabelPlaceHolder>? descriptionPlaceHolders,
       this.showLabelOutsideCard,
-      @JsonKey(fromJson: _popupTimerOrNull) this.popupTimer})
+      @JsonKey(fromJson: _popupTimerOrNull) this.popupTimer,
+      final Map<String, dynamic>? analytics})
       : _properties = properties,
         _enums = enums,
         _conditions = conditions,
@@ -1001,7 +1018,8 @@ class _$PropertySchemaImpl implements _PropertySchema {
         _conditionalNavigateTo = conditionalNavigateTo,
         _autoFillCondition = autoFillCondition,
         _labelPlaceHolders = labelPlaceHolders,
-        _descriptionPlaceHolders = descriptionPlaceHolders;
+        _descriptionPlaceHolders = descriptionPlaceHolders,
+        _analytics = analytics;
 
   factory _$PropertySchemaImpl.fromJson(Map<String, dynamic> json) =>
       _$$PropertySchemaImplFromJson(json);
@@ -1212,10 +1230,25 @@ class _$PropertySchemaImpl implements _PropertySchema {
   @override
   @JsonKey(fromJson: _popupTimerOrNull)
   final PopupTimer? popupTimer;
+// Tap tracking for this page's or field's buttons, e.g.
+// { "track": true, "id": "save_location", "buttons": ["next"] }.
+// Read by FormsEngineEvents; no block = not tracked.
+  final Map<String, dynamic>? _analytics;
+// Tap tracking for this page's or field's buttons, e.g.
+// { "track": true, "id": "save_location", "buttons": ["next"] }.
+// Read by FormsEngineEvents; no block = not tracked.
+  @override
+  Map<String, dynamic>? get analytics {
+    final value = _analytics;
+    if (value == null) return null;
+    if (_analytics is EqualUnmodifiableMapView) return _analytics;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableMapView(value);
+  }
 
   @override
   String toString() {
-    return 'PropertySchema(type: $type, readOnly: $readOnly, displayOnly: $displayOnly, hidden: $hidden, properties: $properties, enums: $enums, schemaCode: $schemaCode, systemDate: $systemDate, charCount: $charCount, format: $format, startDate: $startDate, endDate: $endDate, minValue: $minValue, maxValue: $maxValue, minLength: $minLength, maxLength: $maxLength, min: $min, max: $max, helpText: $helpText, tooltip: $tooltip, prefixText: $prefixText, suffixText: $suffixText, innerLabel: $innerLabel, label: $label, textCapitalization: $textCapitalization, isMultiSelect: $isMultiSelect, value: $value, displayBehavior: $displayBehavior, conditions: $conditions, order: $order, actionLabel: $actionLabel, description: $description, validations: $validations, includeInForm: $includeInForm, includeInSummary: $includeInSummary, navigateTo: $navigateTo, visibilityCondition: $visibilityCondition, conditionalNavigateTo: $conditionalNavigateTo, autoFillCondition: $autoFillCondition, showAlertPopUp: $showAlertPopUp, showSecondaryAlertPopUp: $showSecondaryAlertPopUp, multiEntityConfig: $multiEntityConfig, preventScreenCapture: $preventScreenCapture, submitCondition: $submitCondition, secondaryActionLabel: $secondaryActionLabel, comparisonConfig: $comparisonConfig, labelPlaceHolders: $labelPlaceHolders, descriptionPlaceHolders: $descriptionPlaceHolders, showLabelOutsideCard: $showLabelOutsideCard, popupTimer: $popupTimer)';
+    return 'PropertySchema(type: $type, readOnly: $readOnly, displayOnly: $displayOnly, hidden: $hidden, properties: $properties, enums: $enums, schemaCode: $schemaCode, systemDate: $systemDate, charCount: $charCount, format: $format, startDate: $startDate, endDate: $endDate, minValue: $minValue, maxValue: $maxValue, minLength: $minLength, maxLength: $maxLength, min: $min, max: $max, helpText: $helpText, tooltip: $tooltip, prefixText: $prefixText, suffixText: $suffixText, innerLabel: $innerLabel, label: $label, textCapitalization: $textCapitalization, isMultiSelect: $isMultiSelect, value: $value, displayBehavior: $displayBehavior, conditions: $conditions, order: $order, actionLabel: $actionLabel, description: $description, validations: $validations, includeInForm: $includeInForm, includeInSummary: $includeInSummary, navigateTo: $navigateTo, visibilityCondition: $visibilityCondition, conditionalNavigateTo: $conditionalNavigateTo, autoFillCondition: $autoFillCondition, showAlertPopUp: $showAlertPopUp, showSecondaryAlertPopUp: $showSecondaryAlertPopUp, multiEntityConfig: $multiEntityConfig, preventScreenCapture: $preventScreenCapture, submitCondition: $submitCondition, secondaryActionLabel: $secondaryActionLabel, comparisonConfig: $comparisonConfig, labelPlaceHolders: $labelPlaceHolders, descriptionPlaceHolders: $descriptionPlaceHolders, showLabelOutsideCard: $showLabelOutsideCard, popupTimer: $popupTimer, analytics: $analytics)';
   }
 
   @override
@@ -1292,8 +1325,7 @@ class _$PropertySchemaImpl implements _PropertySchema {
                 .equals(other._autoFillCondition, _autoFillCondition) &&
             (identical(other.showAlertPopUp, showAlertPopUp) ||
                 other.showAlertPopUp == showAlertPopUp) &&
-            (identical(
-                    other.showSecondaryAlertPopUp, showSecondaryAlertPopUp) ||
+            (identical(other.showSecondaryAlertPopUp, showSecondaryAlertPopUp) ||
                 other.showSecondaryAlertPopUp == showSecondaryAlertPopUp) &&
             (identical(other.multiEntityConfig, multiEntityConfig) ||
                 other.multiEntityConfig == multiEntityConfig) &&
@@ -1312,7 +1344,9 @@ class _$PropertySchemaImpl implements _PropertySchema {
             (identical(other.showLabelOutsideCard, showLabelOutsideCard) ||
                 other.showLabelOutsideCard == showLabelOutsideCard) &&
             (identical(other.popupTimer, popupTimer) ||
-                other.popupTimer == popupTimer));
+                other.popupTimer == popupTimer) &&
+            const DeepCollectionEquality()
+                .equals(other._analytics, _analytics));
   }
 
   @JsonKey(ignore: true)
@@ -1368,7 +1402,8 @@ class _$PropertySchemaImpl implements _PropertySchema {
         const DeepCollectionEquality().hash(_labelPlaceHolders),
         const DeepCollectionEquality().hash(_descriptionPlaceHolders),
         showLabelOutsideCard,
-        popupTimer
+        popupTimer,
+        const DeepCollectionEquality().hash(_analytics)
       ]);
 
   @JsonKey(ignore: true)
@@ -1449,8 +1484,8 @@ abstract class _PropertySchema implements PropertySchema {
       @JsonKey(fromJson: _labelPlaceHoldersOrNull)
       final List<LabelPlaceHolder>? descriptionPlaceHolders,
       final bool? showLabelOutsideCard,
-      @JsonKey(fromJson: _popupTimerOrNull)
-      final PopupTimer? popupTimer}) = _$PropertySchemaImpl;
+      @JsonKey(fromJson: _popupTimerOrNull) final PopupTimer? popupTimer,
+      final Map<String, dynamic>? analytics}) = _$PropertySchemaImpl;
 
   factory _PropertySchema.fromJson(Map<String, dynamic> json) =
       _$PropertySchemaImpl.fromJson;
@@ -1578,6 +1613,10 @@ abstract class _PropertySchema implements PropertySchema {
   @override // latLng fields: capture time after which Save is enabled whatever the accuracy
   @JsonKey(fromJson: _popupTimerOrNull)
   PopupTimer? get popupTimer;
+  @override // Tap tracking for this page's or field's buttons, e.g.
+// { "track": true, "id": "save_location", "buttons": ["next"] }.
+// Read by FormsEngineEvents; no block = not tracked.
+  Map<String, dynamic>? get analytics;
   @override
   @JsonKey(ignore: true)
   _$$PropertySchemaImplCopyWith<_$PropertySchemaImpl> get copyWith =>

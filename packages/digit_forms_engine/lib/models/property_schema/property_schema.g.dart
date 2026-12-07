@@ -75,6 +75,7 @@ _$PropertySchemaImpl _$$PropertySchemaImplFromJson(Map<String, dynamic> json) =>
           _labelPlaceHoldersOrNull(json['descriptionPlaceHolders']),
       showLabelOutsideCard: json['showLabelOutsideCard'] as bool?,
       popupTimer: _popupTimerOrNull(json['popupTimer']),
+      analytics: json['analytics'] as Map<String, dynamic>?,
     );
 
 Map<String, dynamic> _$$PropertySchemaImplToJson(
@@ -145,6 +146,7 @@ Map<String, dynamic> _$$PropertySchemaImplToJson(
       instance.descriptionPlaceHolders?.map((e) => e.toJson()).toList());
   writeNotNull('showLabelOutsideCard', instance.showLabelOutsideCard);
   writeNotNull('popupTimer', instance.popupTimer?.toJson());
+  writeNotNull('analytics', instance.analytics);
   return val;
 }
 

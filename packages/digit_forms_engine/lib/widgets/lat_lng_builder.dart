@@ -138,12 +138,21 @@ class JsonSchemaLatLngBuilder extends JsonSchemaBuilder<String> {
   /// From the field's `popupTimer`; null when the timer is off.
   final Duration? saveEnabledAfter;
 
+  /// The field's `analytics` block: reports the capture-again and Save
+  /// taps (see [FormsEngineEvents]). Null = not tracked.
+  final Map<String, dynamic>? analytics;
+
+  /// The page this field is on, for the tap's default name.
+  final String? analyticsPage;
+
   const JsonSchemaLatLngBuilder({
     super.key,
     required super.formControlName,
     required super.form,
     this.label,
     this.saveEnabledAfter,
+    this.analytics,
+    this.analyticsPage,
     super.validations,
     super.helpText,
     super.isRequired,
@@ -161,6 +170,8 @@ class JsonSchemaLatLngBuilder extends JsonSchemaBuilder<String> {
       isRequired: isRequired,
       tooltipText: tooltipText,
       saveEnabledAfter: saveEnabledAfter,
+      analytics: analytics,
+      analyticsPage: analyticsPage,
       accuracyThreshold:
           _thresholdFromRules(validations, kAccuracyThresholdRule) ??
               kDefaultLocationAccuracyThreshold,
@@ -182,6 +193,8 @@ class _LatLngBuilderStatefulWrapper extends StatefulWidget {
   final double accuracyThreshold;
   final double unacceptableAccuracyThreshold;
   final Duration? saveEnabledAfter;
+  final Map<String, dynamic>? analytics;
+  final String? analyticsPage;
 
   const _LatLngBuilderStatefulWrapper({
     required this.form,
@@ -194,6 +207,8 @@ class _LatLngBuilderStatefulWrapper extends StatefulWidget {
     this.isRequired,
     this.tooltipText,
     this.saveEnabledAfter,
+    this.analytics,
+    this.analyticsPage,
   });
 
   @override
@@ -300,6 +315,18 @@ class _LatLngBuilderStatefulWrapperState
     }
     _progress.dispose();
     super.dispose();
+  }
+
+  /// Reports a tap on one of this field's buttons when its `analytics`
+  /// block tracks it. Only for user taps: automatic capture and Save are
+  /// not reported.
+  void _reportTap(String button) {
+    FormsEngineEvents.fieldButtonTapped(
+      analytics: widget.analytics,
+      field: widget.formControlName,
+      page: widget.analyticsPage,
+      button: button,
+    );
   }
 
   void _startCapture() {
@@ -774,7 +801,10 @@ class _LatLngBuilderStatefulWrapperState
                       DigitButton(
                         label: _t(loc, 'LOCATION_SAVE_POINT', 'Save'),
                         isDisabled: !canSave,
-                        onPressed: _acceptCurrentReading,
+                        onPressed: () {
+                          _reportTap(FormsEngineEvents.gpsSave);
+                          _acceptCurrentReading();
+                        },
                         type: DigitButtonType.primary,
                         size: DigitButtonSize.large,
                         mainAxisSize: MainAxisSize.max,
@@ -878,7 +908,10 @@ class _LatLngBuilderStatefulWrapperState
                             Icons.refresh,
                             color: theme.colorTheme.primary.primary1,
                           ),
-                          onPressed: _startCapture,
+                          onPressed: () {
+                            _reportTap(FormsEngineEvents.gpsCapture);
+                            _startCapture();
+                          },
                           tooltip: _t(loc, 'LOCATION_RECAPTURE',
                               'Capture location again'),
                         ),

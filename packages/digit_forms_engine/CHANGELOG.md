@@ -1,3 +1,8 @@
+## Unreleased
+
+- Telemetry hook for button taps: `FormsEngineEvents.onTap` receives a `FormTap` (name, format `formPage` / `formField`, button, properties) when a page or field whose config has `"analytics": { "track": true }` has a button tapped, before the button acts. Page buttons: Next / Submit (`next`, `submit`, also on the summary page and multi-entity pages), secondary (`secondary`), `showAlertPopUp` buttons (`alert_primary`, `alert_secondary`), `showSecondaryAlertPopUp` buttons (`secondary_alert_primary`, `secondary_alert_secondary`), multi-entity tabs (`tab`, with `tab_index`). Field buttons: location capture again / Save (`gps_capture`, `gps_save`; automatic capture and save are not reported), scanner scan / rescan / edit codes (`scan`, `rescan`, `edit_codes`). Optional `analytics.buttons` limits which buttons are reported; the name is `analytics.id`, else the page name (page buttons) or `page.field` (field buttons). Taps blocked by an ongoing submit are not reported. Pages and fields without the block report nothing, and a failing listener never breaks the tap
+- `PropertySchema`: new optional `analytics` (map)
+
 ## 0.1.4
 
 - New page-level `conditions.headerTag`: shows a location-pin tag under the page description naming where the form applies (e.g. the boundary a missed place is added under). `{{navigation.<key>}}` placeholders are resolved and the value is translated; nothing is shown when it resolves to empty or stays unresolved

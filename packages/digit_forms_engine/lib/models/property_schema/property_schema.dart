@@ -92,6 +92,10 @@ class PropertySchema with _$PropertySchema {
     bool? showLabelOutsideCard,
     // latLng fields: capture time after which Save is enabled whatever the accuracy
     @JsonKey(fromJson: _popupTimerOrNull) PopupTimer? popupTimer,
+    // Tap tracking for this page's or field's buttons, e.g.
+    // { "track": true, "id": "save_location", "buttons": ["next"] }.
+    // Read by FormsEngineEvents; no block = not tracked.
+    Map<String, dynamic>? analytics,
   }) = _PropertySchema;
 
   factory PropertySchema.fromJson(Map<String, dynamic> json) =>

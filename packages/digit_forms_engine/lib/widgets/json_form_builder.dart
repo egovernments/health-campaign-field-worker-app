@@ -542,6 +542,8 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
           label: _resolveLabel(widget.schema.label),
           validations: widget.schema.validations,
           summaryData: widget.schema.includeInSummary ?? true,
+          analytics: widget.schema.analytics,
+          analyticsPage: widget.pageName,
         );
 
       case PropertySchemaFormat.date:
@@ -620,6 +622,8 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
           tooltipText: translateIfPresent(widget.schema.tooltip, localizations),
           validations: widget.schema.validations,
           saveEnabledAfter: locationPopupTimer(widget.schema.popupTimer),
+          analytics: widget.schema.analytics,
+          analyticsPage: widget.pageName,
         );
 
       case PropertySchemaFormat.textArea:

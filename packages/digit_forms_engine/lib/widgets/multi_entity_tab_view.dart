@@ -3,6 +3,7 @@ import 'package:digit_ui_components/theme/ComponentTheme/digit_tab_bar_theme.dar
 import 'package:flutter/material.dart';
 
 import '../models/property_schema/property_schema.dart';
+import '../telemetry/forms_engine_events.dart';
 import 'widgets.dart';
 
 /// A tab-based view for capturing the same form fields for multiple entities.
@@ -161,7 +162,15 @@ class MultiEntityTabViewState extends State<MultiEntityTabView> {
           final name = _getEntityName(entity);
           final isSelected = index == selected;
           return GestureDetector(
-            onTap: () => _selectedIndex.value = index,
+            onTap: () {
+              FormsEngineEvents.pageButtonTapped(
+                analytics: widget.schema.analytics,
+                page: widget.pageName,
+                button: FormsEngineEvents.tab,
+                details: {'tab_index': index},
+              );
+              _selectedIndex.value = index;
+            },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
