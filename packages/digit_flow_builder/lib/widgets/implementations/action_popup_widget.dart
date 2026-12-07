@@ -7,6 +7,7 @@ import 'package:digit_ui_components/widgets/molecules/show_pop_up.dart';
 import 'package:flutter/material.dart';
 
 import '../../action_handler/action_config.dart';
+import '../../telemetry/flow_builder_events.dart';
 import '../../utils/interpolation.dart';
 import '../../utils/utils.dart';
 import '../../widget_registry.dart';
@@ -53,6 +54,7 @@ class ActionPopupWidget extends ResolvedFlowWidget {
           WidgetParsers.parseMainAxisAlignment(props['mainAxisAlignment']),
       label: resolved.resolvedLabel ?? json['label'] ?? '',
       onPressed: () async {
+        FlowBuilderEvents.widgetTapped(format: format, config: json);
         // Trigger configured actions if any
         if (json['onAction'] != null && json['onAction'] is List) {
           final actionsList = List<Map<String, dynamic>>.from(json['onAction']);

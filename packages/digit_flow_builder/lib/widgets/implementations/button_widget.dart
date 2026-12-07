@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../action_handler/action_config.dart';
+import '../../telemetry/flow_builder_events.dart';
 import '../../utils/widget_parsers.dart';
 import '../resolved_flow_widget.dart';
 
@@ -57,6 +58,7 @@ class ButtonWidget extends ResolvedFlowWidget {
       label: resolved.resolvedLabel ?? '',
       isDisabled: resolved.isDisabled,
       onPressed: () async {
+        FlowBuilderEvents.widgetTapped(format: format, config: json);
         if (json['onAction'] != null) {
           final actionsList = List<Map<String, dynamic>>.from(json['onAction']);
           await resolved.executeActions(

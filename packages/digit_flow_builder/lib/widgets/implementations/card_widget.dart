@@ -3,6 +3,7 @@ import 'package:digit_ui_components/widgets/molecules/digit_card.dart';
 import 'package:flutter/material.dart';
 
 import '../../action_handler/action_config.dart';
+import '../../telemetry/flow_builder_events.dart';
 import '../../layout_renderer.dart';
 import '../../utils/conditional_evaluator.dart';
 import '../../utils/interpolation.dart';
@@ -121,6 +122,7 @@ class CardWidget extends ResolvedFlowWidget {
       borderRadius: borderRadius,
       cardType: WidgetParsers.parseCardType(cardTypeStr),
       onPressed: () {
+        FlowBuilderEvents.widgetTapped(format: format, config: json);
         if (json['onAction'] != null) {
           final actionsList =
               List<Map<String, dynamic>>.from(json['onAction']);

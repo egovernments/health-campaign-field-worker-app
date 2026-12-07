@@ -3,6 +3,7 @@ import 'package:digit_ui_components/widgets/molecules/panel_cards.dart';
 import 'package:flutter/material.dart';
 
 import '../../action_handler/action_config.dart';
+import '../../telemetry/flow_builder_events.dart';
 import '../../blocs/flow_crud_bloc.dart';
 import '../../utils/utils.dart';
 import '../../widget_registry.dart';
@@ -82,6 +83,7 @@ class PanelCardWidget extends ResolvedFlowWidget {
 
     void handleAction(Map<String, dynamic>? actionJson) {
       if (actionJson == null) return;
+      FlowBuilderEvents.widgetTapped(format: format, config: actionJson);
 
       final actionsList = actionJson['onAction'];
 

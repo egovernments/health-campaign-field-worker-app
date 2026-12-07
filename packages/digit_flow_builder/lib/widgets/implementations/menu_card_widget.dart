@@ -5,6 +5,7 @@ import 'package:digit_ui_components/widgets/molecules/digit_card.dart';
 import 'package:flutter/material.dart';
 
 import '../../action_handler/action_config.dart';
+import '../../telemetry/flow_builder_events.dart';
 import '../../utils/conditional_evaluator.dart';
 import '../localization_context.dart';
 import '../resolved_flow_widget.dart';
@@ -23,7 +24,10 @@ class MenuCardWidget extends ResolvedFlowWidget {
     final heading = _localizeText(context, json['heading']) ?? "";
     final description = _localizeText(context, json['description']);
     final icon = DigitIconMapping.getIcon(json['icon']);
-    void handleTap() => _runOnTap(json, resolved, onAction);
+    void handleTap() {
+      FlowBuilderEvents.widgetTapped(format: format, config: json);
+      _runOnTap(json, resolved, onAction);
+    }
 
     final styling = json['styling'];
     if (styling is! Map) {
