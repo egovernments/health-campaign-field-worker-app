@@ -1,0 +1,206 @@
+import 'package:digit_flow_builder/telemetry/flow_builder_events.dart';
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:health_campaign_field_worker_app/data/local_store/no_sql/schema/app_configuration.dart';
+import 'package:health_campaign_field_worker_app/telemetry/telemetry_setup.dart';
+
+/// Records what TelemetrySetup asks of telemetry, and what reaches the tool.
+///
+/// Switching (start, stop, track) is recorded as called; screens and taps go
+/// through a real [DigitTelemetry], so the module rules are really applied.
+class _FakeTelemetry implements DigitTelemetry {
+  _FakeTelemetry() {
+    _real = DigitTelemetry.initialize(_SinkProvider(this));
+  }
+
+  late final DigitTelemetry _real;
+  final calls = <String>[];
+  final screens = <String>[];
+  bool _enabled = false;
+
+  /// Lets screens and taps through the real instance.
+  Future<void> openTheTap() => _real.start();
+
+  @override
+  bool get isEnabled => _enabled;
+  @override
+  Future<void> start() async {
+    calls.add('start');
+    _enabled = true;
+  }
+
+  @override
+  Future<void> stop() async {
+    calls.add('stop');
+    _enabled = false;
+  }
+
+  @override
+  Future<void> track(String event, {TelemetryProperties? properties}) async =>
+      calls.add('track:$event:${properties?['seconds']}');
+  @override
+  Future<void> identify(String userId,
+      {TelemetryProperties? properties}) async {}
+  @override
+  Future<void> reset() async {}
+  @override
+  Future<void> setSuperProperties(TelemetryProperties properties) async {}
+  @override
+  TrackingPolicy get appPolicy => _real.appPolicy;
+  @override
+  set appPolicy(TrackingPolicy policy) => _real.appPolicy = policy;
+  @override
+  void moduleOpened(String module, Object? moduleData) =>
+      _real.moduleOpened(module, moduleData);
+  @override
+  NavigatorObserver routeObserver(TelemetryRouteResolver resolve) =>
+      _real.routeObserver(resolve);
+  @override
+  void actionTapped(String widget,
+          {required String widgetType,
+          List<String> actionTypes = const [],
+          Map<String, Object?> properties = const {}}) =>
+      _real.actionTapped(widget,
+          widgetType: widgetType,
+          actionTypes: actionTypes,
+          properties: properties);
+}
+
+/// What reaches the tool from the real instance.
+class _SinkProvider implements TelemetryProvider {
+  _SinkProvider(this._fake);
+  final _FakeTelemetry _fake;
+
+  @override
+  String get name => 'sink';
+  @override
+  bool get isConfigured => true;
+  @override
+  Future<void> start() async {}
+  @override
+  Future<void> stop() async {}
+  @override
+  Future<void> identify(String userId, TelemetryProperties? properties) async {}
+  @override
+  Future<void> reset() async {}
+  @override
+  Future<void> screen(String name, TelemetryProperties? properties) async =>
+      _fake.screens.add(name);
+  @override
+  Future<void> capture(String event, TelemetryProperties? properties) async =>
+      _fake.calls.add('track:$event:${properties?['seconds']}');
+  @override
+  Future<void> register(TelemetryProperties properties) async {}
+}
+
+AppConfiguration _config({bool? enableAnalytics}) => AppConfiguration()
+  ..firebaseConfig = (FirebaseConfig()..enableAnalytics = enableAnalytics);
+
+Route<void> _flowPage(String name) => PageRouteBuilder<void>(
+      pageBuilder: (_, __, ___) => const SizedBox(),
+      settings: RouteSettings(name: name),
+    );
+
+TelemetryRoute? _resolve(Route<dynamic> route) =>
+    TelemetryRoute.screen(route.settings.name!, isFlowScreen: true);
+
+void main() {
+  late _FakeTelemetry fake;
+  late TelemetrySetup telemetrySetup;
+
+  setUp(() async {
+    fake = _FakeTelemetry();
+    await fake.openTheTap();
+    telemetrySetup = TelemetrySetup(
+      fake,
+      startupTime: const Duration(milliseconds: 2600),
+    );
+  });
+
+  tearDown(DigitTelemetry.resetForTesting);
+
+  test('switch on starts telemetry and sends app_started once', () async {
+    await telemetrySetup.onConfigLoaded(_config(enableAnalytics: true));
+    await telemetrySetup.onConfigLoaded(_config(enableAnalytics: true));
+
+    expect(fake.calls, ['start', 'track:app_started:3', 'start']);
+  });
+
+  test('switch off or missing stops telemetry', () async {
+    await telemetrySetup.onConfigLoaded(_config(enableAnalytics: false));
+    await telemetrySetup.onConfigLoaded(AppConfiguration());
+
+    expect(fake.calls, ['stop', 'stop']);
+  });
+
+  test('sets the APP screen rules on the tracker', () {
+    expect(fake.appPolicy.tracksModule(TelemetryEvents.appModule), isTrue);
+    // Steps between APP screens and the time on each are sent too.
+    for (final capability in [
+      TrackCapability.navigation,
+      TrackCapability.backNavigation,
+      TrackCapability.timeOnScreen,
+    ]) {
+      expect(
+        fake.appPolicy.allows(capability,
+            module: TelemetryEvents.appModule, screen: 'HomeRoute'),
+        isTrue,
+        reason: '$capability',
+      );
+    }
+  });
+
+  testWidgets('a module is tracked only when its config has analytics',
+      (tester) async {
+    final observer = DigitTelemetry.instance.routeObserver(_resolve);
+
+    DigitTelemetry.instance
+        .moduleOpened('REGISTRATION', {'initialPage': 'search'});
+    observer.didPush(_flowPage('searchBeneficiary'), null);
+    await tester.pump();
+    expect(fake.screens, isEmpty);
+
+    DigitTelemetry.instance.moduleOpened('HOUSEHOLDSTRATEGY', {
+      'initialPage': 'searchBeneficiary',
+      'analytics': {
+        'enabled': true,
+        'track': ['screens'],
+      },
+    });
+    observer.didPush(_flowPage('searchBeneficiary'), null);
+    await tester.pump();
+    expect(fake.screens, ['searchBeneficiary']);
+  });
+
+  testWidgets('tracked flow-builder taps are sent as action', (tester) async {
+    final observer = DigitTelemetry.instance.routeObserver(_resolve);
+    DigitTelemetry.instance.moduleOpened('HOUSEHOLDSTRATEGY', {
+      'analytics': {
+        'enabled': true,
+        'track': ['screens', 'actions'],
+      },
+    });
+    observer.didPush(_flowPage('searchBeneficiary'), null);
+    await tester.pump();
+
+    FlowBuilderEvents.widgetTapped(format: 'button', config: {
+      'fieldName': 'registerBeneficiary',
+      'analytics': {'track': true},
+      'onAction': [
+        {'actionType': 'NAVIGATION'},
+      ],
+    });
+    FlowBuilderEvents.widgetTapped(
+        format: 'button', config: {'fieldName': 'untracked'});
+
+    expect(fake.calls, ['track:action:null']);
+  });
+
+  test('bad module data never throws', () {
+    expect(() => DigitTelemetry.instance.moduleOpened('X', 'not a map'),
+        returnsNormally);
+    expect(
+        () => DigitTelemetry.instance.moduleOpened('X', null), returnsNormally);
+  });
+}

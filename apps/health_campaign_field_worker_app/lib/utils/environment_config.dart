@@ -130,6 +130,19 @@ class Variables {
     'false',
   );
 
+  /// PostHog server, e.g. `https://posthog.unified-dev.digit.org`. Empty
+  /// keeps telemetry off.
+  static const _posthogHost = EnvEntry(
+    'POSTHOG_HOST',
+    '',
+  );
+
+  /// PostHog project API key (starts with `phc_`). Empty keeps telemetry off.
+  static const _posthogApiKey = EnvEntry(
+    'POSTHOG_API_KEY',
+    '',
+  );
+
   const Variables({
     this.useFallbackValues = false,
     required DotEnv dotEnv,
@@ -217,6 +230,14 @@ class Variables {
         : _dotEnv.get(_faceAuthEnabled.key, fallback: _faceAuthEnabled.value);
     return raw.toLowerCase() == 'true';
   }
+
+  String get posthogHost => useFallbackValues
+      ? _posthogHost.value
+      : _dotEnv.get(_posthogHost.key, fallback: _posthogHost.value);
+
+  String get posthogApiKey => useFallbackValues
+      ? _posthogApiKey.value
+      : _dotEnv.get(_posthogApiKey.key, fallback: _posthogApiKey.value);
 
   EnvType get envType {
     final envName = useFallbackValues

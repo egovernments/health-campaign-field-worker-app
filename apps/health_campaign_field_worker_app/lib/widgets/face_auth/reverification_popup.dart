@@ -426,6 +426,8 @@ Future<void> _runCoWorkerVerificationSequence(
     Uint8List? rejectedImageBytes;
 
     await Navigator.of(context).push(MaterialPageRoute<void>(
+      // Named so telemetry can track this screen.
+      settings: const RouteSettings(name: _CoWorkerScanPage.routeName),
       builder: (_) => MultiBlocProvider(
         providers: [
           BlocProvider(
@@ -1338,6 +1340,7 @@ class _CoWorkerPendingSheet extends StatelessWidget {
 /// Full-screen face scan page for one co-worker, shown sequentially.
 /// Displays "N of Total" progress and the co-worker's name.
 class _CoWorkerScanPage extends StatelessWidget {
+  static const routeName = 'CoWorkerFaceScanRoute';
   final _PendingCoWorker user;
   final int stepCurrent;
   final int stepTotal;

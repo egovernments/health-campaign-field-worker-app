@@ -2,8 +2,9 @@
 
 Shared context for the telemetry work. Read this first before coding, and update it after every decision.
 
-- **Last updated:** 2026-12-02 (architecture refactor steps 1–7; Button tap built; `purpose` rule for all modules; TEMP: telemetry forced on, MDMS switch bypassed)
+- **Last updated:** 2026-12-07 (TEMP test code reverted; config team guide created; all work staged for commit)
 - **Discussion page (visual version):** https://claude.ai/artifact/CmRkwA4HTzz7sS533o1erh (private to the owner until shared)
+- **Config team guide:** https://claude.ai/artifact/WNuY31xRFqcfNQgEHi2FPq
 - **Requirements:** `UX Metrics - HCM` sheet → **APK Metrics** tab (83 metrics, grouped by the Approach column)
 - **Status legend:** ✅ Built · 🟢 Approved (design agreed, not coded) · 🟡 Open (needs a decision) · ⏸️ Deferred (decide at implementation) · 🔍 To check
 
@@ -15,18 +16,20 @@ Shared context for the telemetry work. Read this first before coding, and update
 
 ## 1. Current state of the code
 
-- **Branch:** `posthog`. Nothing of the telemetry work is committed except `3d2a7de70` (first package version) and `8325a7e98` (Android files); everything else is uncommitted (as of 2026-12-02 nothing is staged).
+- **Branch:** `posthog`. Nothing of the telemetry work is committed except `3d2a7de70` (first package version) and `8325a7e98` (Android files); everything else is uncommitted (as of 2026-12-07 all work is staged, ready to commit).
 - **Restore point:** local branch `posthog-backup-2026-12-01` = all work before the architecture refactor. Restore files with `git restore --source=posthog-backup-2026-12-01 --worktree -- .` (repo root).
 - **Architecture refactor (2026-12-02):** done in steps 1–7; behaviour frozen by `packages/digit_telemetry_service/test/golden_journey_test.dart` + `test/golden/journey_events.txt` and by a device recording (`refactor/events_before.txt` in the session scratchpad). Step 8 (device before/after diff) pending.
 
 (App paths are under `apps/health_campaign_field_worker_app/`.)
 
-**TEMP code to revert before PR**
-- `home.dart` `_kForceSamplePolioEnumeration` (+ the commented-out `if (schemaJsonRaw != null)` line in the Registration tile): Polio Enumeration always opens from the bundled sample.
-- `lib/telemetry/telemetry_setup.dart` `_kForceTelemetryOn = true` (2026-12-01): skips the MDMS `FIREBASE_CONFIG.enableAnalytics` switch, which is not set for `qa`. MDMS teams are asked to add the switch only once the app telemetry is ready. While on, the app test "switch off or missing stops telemetry" fails.
-- `packages/digit_telemetry_service/lib/src/screen_tracker.dart` `_debugLogEvent` (2026-12-01): debug builds print `TELEMETRY_EVENT <name> <props>` for every `$screen` / `navigated` / `action` the tracker sends.
+**TEMP code: all reverted 2026-12-07**
+- ✅ Reverted: `home.dart` `_kForceSamplePolioEnumeration` (the original `if (schemaJsonRaw != null)` line is restored in the Registration tile): Polio Enumeration opened from the bundled sample.
+- ✅ Reverted: `lib/telemetry/telemetry_setup.dart` `_kForceTelemetryOn = true` (2026-12-01): skipped the MDMS `FIREBASE_CONFIG.enableAnalytics` switch, which is not set for `qa`. The app test "switch off or missing stops telemetry" passes again.
+- ✅ Reverted: `packages/digit_telemetry_service/lib/src/screen_tracker.dart` `_debugLogEvent` (2026-12-01): debug builds printed `TELEMETRY_EVENT <name> <props>` for every event the tracker sent.
+- ✅ Reverted: the 4 TEMP `analytics` blocks in the polio sample `.dart` (Download IDs footer, Skip & continue, GPS field and page buttons). `_kForceSampleAefi` was reverted earlier.
+- Testing tracking now needs MDMS `enableAnalytics: true` on the tenant, plus the `analytics` config in the server FormConfig.
 
-**Before PR:** version bumps for `digit_telemetry_service` and `digit_flow_builder` (flow builder CHANGELOG has an "Unreleased" entry).
+**Before release:** version bumps for `digit_telemetry_service`, `digit_flow_builder` and `digit_forms_engine` (CHANGELOGs have "Unreleased" entries); MDMS `FIREBASE_CONFIG.enableAnalytics: true` on each tenant; `analytics` blocks and `purpose` entries in the server `HOUSEHOLDSTRATEGY` FormConfig; device check of button taps.
 
 ---
 
@@ -45,7 +48,7 @@ One front door: app code calls only `DigitTelemetry.instance` (no `BuildContext`
 | `TelemetryProvider` / `PosthogProvider` | `.../src/telemetry_provider.dart`, `.../src/providers/posthog_provider.dart` | Tool adapter; only file importing PostHog |
 | `TelemetrySetup` (app) | `apps/.../lib/telemetry/telemetry_setup.dart` | All app wiring, used only at app start: `initialize` (PosthogProvider + common properties `tenant_id`, `app_env`, `app_version`), APP rules, flow-builder tap listener, `routeObserver()`, `onConfigLoaded` (switch + `app_started` once). Created in `main.dart`, given to `MainApplication` and `AppInitializationBloc` |
 | Screen namer (app) | `apps/.../lib/telemetry/app_screen_resolver.dart` | Names routes from flow config: page name, `<form>/<page>` (honours `startPage`), `<form>/summary`, else route name; Home → `TelemetryRoute.home` |
-| APP rules (app) | `apps/.../lib/telemetry/app_screen_policy.dart` | `appScreenPolicy`: screens only, include `*` |
+| APP rules (app) | `apps/.../lib/telemetry/app_screen_policy.dart` | `appScreenPolicy`: screens, navigation, backNavigation, timeOnScreen (2026-12-04, gap 12; was screens only), include `*` |
 | Call sites (app) | `auth.dart:64,70` (`identify`/`reset`), `home.dart` (Registration tile ×2, Attendance) + `flow_navigation_utils.dart` ×2 (`DigitTelemetry.instance.moduleOpened`), `app.dart` (`telemetrySetup.routeObserver()`), `app_initialization.dart` (`telemetrySetup.onConfigLoaded`) | One-line calls |
 | Tap hook (flow builder) | `packages/digit_flow_builder/lib/telemetry/flow_builder_events.dart` | `FlowBuilderEvents.onWidgetTap`, set by `TelemetrySetup`; unchanged by the refactor |
 
@@ -114,6 +117,10 @@ One front door: app code calls only `DigitTelemetry.instance` (no `BuildContext`
 
 **Wrapper routes are skipped** (`UnauthenticatedRouteWrapper`, `AuthenticatedRouteWrapper`, `SurveyFormWrapperRoute`, `PeerToPeerWrapperRoute`): they only hold a nested router; the screens inside them are tracked because nested `AutoRouter`s inherit root observers (`inheritNavigatorObservers: true`, auto_route 9.3.0; no router in the app turns it off). Each router must get its own observer instance (`() => [ ... ]`), never one shared object.
 
+**Pages opened with `Navigator.push`** (2026-12-03): tracked when the push names the page (`RouteSettings(name:)`); unnamed pages, dialogs and bottom sheets are ignored (`app_screen_resolver.dart`). Named: `DigitScannerRoute` (flow Scan button, Transit post), `AttendanceDigitScannerRoute`, `FaceVerificationRoute`, `CoWorkerFaceScanRoute`, `NonMobileFaceAttendanceRoute`, `FaceEnrollmentIntroRoute`. DB viewer stays unnamed on purpose.
+
+**Step into a module** (2026-12-04, gap 10): opening a module from an APP screen (Home, `CurrentBoundaryRoute`) remembers that screen; when the module's first screen appears, one `navigated` (`forward`, with `seconds_on_screen`) is sent from it with `module: APP`, under the APP rules (`ScreenTracker._commit`). Not sent when switching from another module, or when Home is back before any module screen. Sent since gap 12 (2026-12-04) added `navigation`, `backNavigation` and `timeOnScreen` to the APP rules (`app_screen_policy.dart`).
+
 **Entries that skip `navigateToFlowModule`** (they keep their own setup)
 
 | Entry | Module | Why separate |
@@ -157,6 +164,7 @@ One event, `action`, per tracked tap. Sheet rows 15 (Engagement Rate) and 16–4
 **Decided**
 - **Off unless switched on:** a config button is tracked only with `"analytics": { "track": true }` on the widget. No block or `"track": false` = not tracked. Every button the sheet needs gets the block in every campaign config that has it; new buttons are not tracked until the block is added.
 - **Widgets that count:** buttons, cards, menu cards, panel-card actions, icon buttons, scanner results. Not input changes (date, toggle, select, signature).
+- **More widgets (2026-12-03):** add the tap hook to `selectButton` (it is a button that runs actions / opens a popup, not a select input) and `filter` (the button that opens filters). Not tracked: `signatureCapture` (input), `backLink` (already counted by `navigated` with `direction: back`), `expandable` (show more/less, runs no actions), applied filter chips (removing a chip is a filter change). ✅ Built 2026-12-03 (`select_button_widget.dart`, `filter_widget.dart`, CHANGELOG Unreleased; no config opts in yet). Note: Polio Search opens its filter with an `actionPopup` (`filterPopUp`), which already supports tracking.
 - **Taps carry the screen's task detail:** the same `screenContext` keys as `$screen` (`purpose`, `stockEntryType`).
 - **Master switch (2026-12-01):** `"actions"` in the module's `analytics.track` must be present for any of its buttons to be sent, like `screens` / `navigation`.
 
@@ -320,7 +328,12 @@ Tick each box when coded and verified. ☑️ = coded + unit tests pass, device 
 | 2026-12-01 | Button tap is next (before Save result); `"actions"` in the module `track` list is the master switch for taps |
 | 2026-12-01 | Button tap built for flow-builder config buttons; Enumeration switched on for 12 widgets (sheet rows 19–22, 28–30, 32, 33, 35, 52); popup buttons report the page under the popup; no package version bumps until the PostHog work is done |
 | 2026-12-02 | Architecture refactor approved (page https://claude.ai/artifact/5MeEdEqo2JiW2cmfBaXTHp): one front door `DigitTelemetry.instance` (facade, name kept); `NavigationTracker` → `ScreenTracker` (internal); sender body → `TelemetrySender` (internal); `TelemetryEvents` catalog; route observer in its own file; app `AppTelemetry` → `TelemetrySetup` used only at app start (replaces the 2026-11-30 injected-object decision: callers must not need a BuildContext); refactor before any new event. Behaviour must stay identical (golden journey test + device before/after diff); restore point branch `posthog-backup-2026-12-01` |
-| 2026-12-01 | TEMP `_kForceTelemetryOn` in `app_telemetry.dart`: telemetry starts without the MDMS `enableAnalytics` switch (not set on `qa`); the MDMS switch is requested only when the app telemetry is ready. Revert before PR |
+| 2026-12-03 | Tap capability: `selectButton` and `filter` get the tap hook; `signatureCapture`, `backLink`, `expandable`, applied filter chips stay untracked. Corrects the 2026-11-29 note that listed "select" as an input |
+| 2026-12-01 | TEMP `_kForceTelemetryOn` in `app_telemetry.dart`: telemetry starts without the MDMS `enableAnalytics` switch (not set on `qa`); the MDMS switch is requested only when the app telemetry is ready. Revert before PR (reverted 2026-12-07) |
+| 2026-12-03 | Capability gaps that need code: fix 1–6 (plain-push screens), 10 (step into a module), 12 (APP steps); not needed: DB viewer, in-screen tabs, popups as screens, same screen twice. Tracker: https://claude.ai/artifact/TkAmZM4bh3bBg4qg9mBSKi |
+| 2026-12-04 | Step into a module (gap 10) is sent with `module: APP` under the APP rules, not the module's (user) |
+| 2026-12-04 | APP rules also send forward and back steps and time on screen (gap 12); this also turns on the gap 10 entry step |
+| 2026-12-07 | All TEMP test code reverted (force-on, force-sample, event logging, 4 test-only `analytics` blocks). The config team guide (https://claude.ai/artifact/WNuY31xRFqcfNQgEHi2FPq) is the reference for enabling analytics from config |
 
 ---
 
@@ -329,7 +342,7 @@ Tick each box when coded and verified. ☑️ = coded + unit tests pass, device 
 - ⏸️ **Deferred by the user (2026-12-01), Enumeration audit:**
   1. QR scanner (`OPEN_SCANNER`) opens a plain `MaterialPageRoute` named `/qr-scanner` (`open_scanner_executor.dart:85`), which the resolver ignores (`app_screen_resolver.dart:34`). No scanner screen view; scan time counts towards `searchBeneficiary`. Fix idea: name non-auto_route `PageRoute`s that have a route name.
   2. Household Overview header Back is a NAVIGATION push to `searchBeneficiary`, not a pop: recorded `forward` (phone back gives `back`) and the stack gains a duplicate Search. App behaviour bug, not telemetry.
-  3. `CurrentBoundaryRoute` (select village) is `APP` on entry but `HOUSEHOLDSTRATEGY` on exit (Back from Search, `BACK_NAVIGATION` HOME, lands on it before Home); no `navigated` from it to `searchBeneficiary` (module starts fresh). Revisit with Flow start/finish (type 6).
+  3. `CurrentBoundaryRoute` (select village) is `APP` on entry but `HOUSEHOLDSTRATEGY` on exit (Back from Search, `BACK_NAVIGATION` HOME, lands on it before Home); no `navigated` from it to `searchBeneficiary` (module starts fresh). Revisit with Flow start/finish (type 6). **2026-12-04:** the missing `navigated` is solved by gap 10 (sent as `APP`, once gap 12 is on); the exit part is still open.
 
 - 🔍 Is `FIREBASE_CONFIG.enableAnalytics` true on dev? If false, nothing is sent (check on the device test)
 - 🔍 Do pre-login anonymous screens join the user after `identify`? (test on our PostHog server)

@@ -306,6 +306,7 @@ final dynamic samplePolioHouseholdStrategyFlows = {
             }
           ],
           "fieldName": "recordCycle",
+          "analytics": {"track": true},
           "mandatory": true,
           "properties": {
             "size": "large",
@@ -638,7 +639,8 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                         "key": "HouseholdClientReferenceId",
                         "value": "{{ context.household.clientReferenceId }}"
                       },
-                      {"key": "isEdit", "value": "true"}
+                      {"key": "isEdit", "value": "true"},
+                      {"key": "purpose", "value": "edit_household"}
                     ],
                     "name": "HOUSEHOLD",
                     "type": "FORM"
@@ -646,6 +648,7 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                 }
               ],
               "fieldName": "householdEditButton",
+              "analytics": {"track": true},
               "properties": {
                 "icon": "Edit",
                 "size": "large",
@@ -747,7 +750,8 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                                   "key": "headMobileNumber",
                                   "value":
                                       "{{contextData.0.headIndividual.IndividualModel.mobileNumber}}"
-                                }
+                                },
+                                {"key": "purpose", "value": "edit_member"}
                               ],
                               "name": "ADD_MEMBER",
                               "type": "FORM"
@@ -755,6 +759,7 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                           }
                         ],
                         "fieldName": "editIndividualButton",
+                        "analytics": {"track": true},
                         "properties": {
                           "icon": "Edit",
                           "size": "large",
@@ -983,7 +988,8 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                                       "key": "householdLatLng",
                                       "value":
                                           "{{fn:joinLatLng(contextData.0.household.HouseholdModel.address.latitude, contextData.0.household.HouseholdModel.address.longitude, contextData.0.household.HouseholdModel.address.locationAccuracy)}}"
-                                    }
+                                    },
+                                    {"key": "purpose", "value": "record_vaccinated_elsewhere"}
                                   ],
                                   "name": "VACCINATED_ELSEWHERE",
                                   "type": "FORM",
@@ -1052,6 +1058,7 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                               }
                             ],
                             "fieldName": "unableToDeliverButton",
+                            "analytics": {"track": true},
                             "properties": {
                               "size": "medium",
                               "type": "secondary",
@@ -1139,6 +1146,7 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                               }
                             ],
                             "fieldName": "redoseButton",
+                            "analytics": {"track": true},
                             "mandatory": true,
                             "properties": {
                               "size": "medium",
@@ -1188,7 +1196,8 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                                       "key": "householdLatLng",
                                       "value":
                                           "{{fn:joinLatLng(contextData.0.household.HouseholdModel.address.latitude, contextData.0.household.HouseholdModel.address.longitude, contextData.0.household.HouseholdModel.address.locationAccuracy)}}"
-                                    }
+                                    },
+                                    {"key": "purpose", "value": "revisit_vaccinated_elsewhere"}
                                   ],
                                   "name": "VACCINATED_ELSEWHERE",
                                   "type": "FORM",
@@ -1470,7 +1479,8 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                               {
                                 "key": "UNIQUE_BENEFICIARY_ID",
                                 "value": "{{latestBeneficiaryId}}"
-                              }
+                              },
+                              {"key": "purpose", "value": "add_member"}
                             ],
                             "name": "ADD_MEMBER",
                             "type": "FORM"
@@ -1499,6 +1509,7 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                         }
                       ],
                       "fieldName": "saveFilter",
+                      "analytics": {"track": true, "id": "download_beneficiary_id"},
                       "properties": {
                         "size": "large",
                         "type": "primary",
@@ -1537,7 +1548,8 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                       {
                         "key": "UNIQUE_BENEFICIARY_ID",
                         "value": "{{latestBeneficiaryId}}"
-                      }
+                      },
+                      {"key": "purpose", "value": "add_member"}
                     ],
                     "name": "ADD_MEMBER",
                     "type": "FORM"
@@ -1545,6 +1557,7 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                 }
               ],
               "fieldName": "addMemberButton",
+              "analytics": {"track": true},
               "properties": {
                 "size": "medium",
                 "type": "tertiary",
@@ -2095,6 +2108,7 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                         }
                       ],
                       "fieldName": "saveFilter",
+                      "analytics": {"track": true, "id": "apply_search_filter"},
                       "properties": {
                         "size": "large",
                         "type": "primary",
@@ -2196,7 +2210,8 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                                       "{{ item.HouseholdModel.clientReferenceId }}"
                                 },
                                 {"key": "isEdit", "value": "true"},
-                                {"key": "isClosedHousehold", "value": "true"}
+                                {"key": "isClosedHousehold", "value": "true"},
+                                {"key": "purpose", "value": "reopen_closed_household"}
                               ],
                               "name": "HOUSEHOLD",
                               "type": "FORM"
@@ -2210,6 +2225,7 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                       }
                     ],
                     "fieldName": "openMemberCard",
+                    "analytics": {"track": true},
                     "mandatory": true,
                     "properties": {"size": "medium", "type": "secondary"}
                   }
@@ -2313,7 +2329,8 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                           {
                             "key": "uniqueBeneficiaryIdModel",
                             "value": "{{latestBeneficiaryIdModel}}"
-                          }
+                          },
+                          {"key": "purpose", "value": "register_household"}
                         ],
                         "name": "HOUSEHOLD",
                         "type": "FORM"
@@ -2342,6 +2359,7 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                     }
                   ],
                   "fieldName": "saveFilter2",
+                  "analytics": {"track": true, "id": "download_beneficiary_id"},
                   "properties": {
                     "size": "large",
                     "type": "primary",
@@ -2378,7 +2396,8 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                   {
                     "key": "uniqueBeneficiaryIdModel",
                     "value": "{{latestBeneficiaryIdModel}}"
-                  }
+                  },
+                  {"key": "purpose", "value": "register_household"}
                 ],
                 "name": "HOUSEHOLD",
                 "type": "FORM"
@@ -2386,6 +2405,7 @@ final dynamic samplePolioHouseholdStrategyFlows = {
             }
           ],
           "fieldName": "registerBeneficiary",
+          "analytics": {"track": true},
           "mandatory": true,
           "properties": {
             "size": "large",
@@ -2430,6 +2450,7 @@ final dynamic samplePolioHouseholdStrategyFlows = {
             }
           ],
           "fieldName": "searchScanBeneficiaryButton",
+          "analytics": {"track": true},
           "scanLimit": 1,
           "showLabel": true,
           "properties": {
@@ -2740,7 +2761,8 @@ final dynamic samplePolioHouseholdStrategyFlows = {
                   {
                     "key": "HouseholdClientReferenceId",
                     "value": "{{navigation.HouseholdClientReferenceId}}"
-                  }
+                  },
+                  {"key": "purpose", "value": "record_delivery"}
                 ],
                 "name": "deliverySuccess",
                 "type": "TEMPLATE",
@@ -3089,7 +3111,8 @@ final dynamic samplePolioHouseholdStrategyFlows = {
               {
                 "key": "HouseholdClientReferenceId",
                 "value": "{{navigation.HouseholdClientReferenceId}}"
-              }
+              },
+              {"key": "purpose", "value": "record_delivery"}
             ],
             "name": "deliverySuccess",
             "type": "TEMPLATE",
@@ -6482,7 +6505,8 @@ final dynamic samplePolioHouseholdStrategyFlows = {
               {
                 "key": "HouseholdClientReferenceId",
                 "value": "{{navigation.HouseholdClientReferenceId}}"
-              }
+              },
+              {"key": "purpose", "value": "record_redose"}
             ],
             "name": "deliverySuccess",
             "type": "TEMPLATE",
@@ -6512,5 +6536,16 @@ final dynamic samplePolioHouseholdStrategyFlows = {
   "version": 1,
   "disabled": false,
   "isSelected": true,
-  "initialPage": "searchBeneficiary"
+  "initialPage": "searchBeneficiary",
+  "analytics": {
+    "enabled": true,
+    "track": [
+      "screens",
+      "navigation",
+      "backNavigation",
+      "timeOnScreen",
+      "actions"
+    ],
+    "screenContext": ["purpose"]
+  }
 };

@@ -43,6 +43,7 @@ import 'executors/load_unique_id_pool_executor.dart';
 import 'models/downsync/downsync.dart';
 import 'router/app_navigator_observer.dart';
 import 'router/app_router.dart';
+import 'telemetry/telemetry_setup.dart';
 import 'utils/environment_config.dart';
 import 'utils/localization_delegates.dart';
 import 'utils/utils.dart';
@@ -53,6 +54,7 @@ class MainApplication extends StatefulWidget {
   final AppRouter appRouter;
   final Isar isar;
   final LocalSqlDataStore sql;
+  final TelemetrySetup telemetrySetup;
 
   const MainApplication({
     super.key,
@@ -60,6 +62,7 @@ class MainApplication extends StatefulWidget {
     required this.client,
     required this.appRouter,
     required this.sql,
+    required this.telemetrySetup,
   });
 
   @override
@@ -125,6 +128,7 @@ class MainApplicationState extends State<MainApplication>
           BlocProvider(
             create: (context) => AppInitializationBloc(
               isar: widget.isar,
+              telemetrySetup: widget.telemetrySetup,
               mdmsRepository: MdmsRepository(widget.client),
               dashboardRemoteRepository:
                   DashboardRemoteRepository(widget.client),
@@ -555,8 +559,11 @@ class MainApplicationState extends State<MainApplication>
                                 scaffoldMessengerKey: scaffoldMessengerKey,
                                 routerDelegate: AutoRouterDelegate.declarative(
                                   widget.appRouter,
-                                  navigatorObservers: () =>
-                                      [AppRouterObserver()],
+                                  // Nested routers inherit these observers.
+                                  navigatorObservers: () => [
+                                    AppRouterObserver(),
+                                    widget.telemetrySetup.routeObserver(),
+                                  ],
                                   routes: (handler) => authState.maybeWhen(
                                     orElse: () => [
                                       const UnauthenticatedRouteWrapper(),

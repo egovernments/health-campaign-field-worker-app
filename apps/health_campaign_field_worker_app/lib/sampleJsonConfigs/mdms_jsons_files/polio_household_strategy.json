@@ -319,6 +319,9 @@
               }
             ],
             "fieldName": "recordCycle",
+            "analytics": {
+              "track": true
+            },
             "mandatory": true,
             "properties": {
               "size": "large",
@@ -684,6 +687,10 @@
                         {
                           "key": "isEdit",
                           "value": "true"
+                        },
+                        {
+                          "key": "purpose",
+                          "value": "edit_household"
                         }
                       ],
                       "name": "HOUSEHOLD",
@@ -692,6 +699,9 @@
                   }
                 ],
                 "fieldName": "householdEditButton",
+                "analytics": {
+                  "track": true
+                },
                 "properties": {
                   "icon": "Edit",
                   "size": "large",
@@ -793,6 +803,10 @@
                                   {
                                     "key": "headMobileNumber",
                                     "value": "{{contextData.0.headIndividual.IndividualModel.mobileNumber}}"
+                                  },
+                                  {
+                                    "key": "purpose",
+                                    "value": "edit_member"
                                   }
                                 ],
                                 "name": "ADD_MEMBER",
@@ -801,6 +815,9 @@
                             }
                           ],
                           "fieldName": "editIndividualButton",
+                          "analytics": {
+                            "track": true
+                          },
                           "properties": {
                             "icon": "Edit",
                             "size": "large",
@@ -1032,6 +1049,10 @@
                                       {
                                         "key": "householdLatLng",
                                         "value": "{{fn:joinLatLng(contextData.0.household.HouseholdModel.address.latitude, contextData.0.household.HouseholdModel.address.longitude, contextData.0.household.HouseholdModel.address.locationAccuracy)}}"
+                                      },
+                                      {
+                                        "key": "purpose",
+                                        "value": "record_vaccinated_elsewhere"
                                       }
                                     ],
                                     "name": "VACCINATED_ELSEWHERE",
@@ -1098,6 +1119,9 @@
                                 }
                               ],
                               "fieldName": "unableToDeliverButton",
+                              "analytics": {
+                                "track": true
+                              },
                               "properties": {
                                 "size": "medium",
                                 "type": "secondary",
@@ -1179,6 +1203,9 @@
                                 }
                               ],
                               "fieldName": "redoseButton",
+                              "analytics": {
+                                "track": true
+                              },
                               "mandatory": true,
                               "properties": {
                                 "size": "medium",
@@ -1228,6 +1255,10 @@
                                       {
                                         "key": "householdLatLng",
                                         "value": "{{fn:joinLatLng(contextData.0.household.HouseholdModel.address.latitude, contextData.0.household.HouseholdModel.address.longitude, contextData.0.household.HouseholdModel.address.locationAccuracy)}}"
+                                      },
+                                      {
+                                        "key": "purpose",
+                                        "value": "revisit_vaccinated_elsewhere"
                                       }
                                     ],
                                     "name": "VACCINATED_ELSEWHERE",
@@ -1380,6 +1411,10 @@
                                 {
                                   "key": "UNIQUE_BENEFICIARY_ID",
                                   "value": "{{latestBeneficiaryId}}"
+                                },
+                                {
+                                  "key": "purpose",
+                                  "value": "add_member"
                                 }
                               ],
                               "name": "ADD_MEMBER",
@@ -1411,6 +1446,10 @@
                           }
                         ],
                         "fieldName": "saveFilter",
+                        "analytics": {
+                          "track": true,
+                          "id": "download_beneficiary_id"
+                        },
                         "properties": {
                           "size": "large",
                           "type": "primary",
@@ -1447,6 +1486,10 @@
                         {
                           "key": "UNIQUE_BENEFICIARY_ID",
                           "value": "{{latestBeneficiaryId}}"
+                        },
+                        {
+                          "key": "purpose",
+                          "value": "add_member"
                         }
                       ],
                       "name": "ADD_MEMBER",
@@ -1455,6 +1498,9 @@
                   }
                 ],
                 "fieldName": "addMemberButton",
+                "analytics": {
+                  "track": true
+                },
                 "properties": {
                   "size": "medium",
                   "type": "tertiary",
@@ -2045,6 +2091,10 @@
                           }
                         ],
                         "fieldName": "saveFilter",
+                        "analytics": {
+                          "track": true,
+                          "id": "apply_search_filter"
+                        },
                         "properties": {
                           "size": "large",
                           "type": "primary",
@@ -2155,6 +2205,10 @@
                                   {
                                     "key": "isClosedHousehold",
                                     "value": "true"
+                                  },
+                                  {
+                                    "key": "purpose",
+                                    "value": "reopen_closed_household"
                                   }
                                 ],
                                 "name": "HOUSEHOLD",
@@ -2168,6 +2222,9 @@
                         }
                       ],
                       "fieldName": "openMemberCard",
+                      "analytics": {
+                        "track": true
+                      },
                       "mandatory": true,
                       "properties": {
                         "size": "medium",
@@ -2275,6 +2332,10 @@
                             {
                               "key": "uniqueBeneficiaryIdModel",
                               "value": "{{latestBeneficiaryIdModel}}"
+                            },
+                            {
+                              "key": "purpose",
+                              "value": "register_household"
                             }
                           ],
                           "name": "HOUSEHOLD",
@@ -2306,6 +2367,10 @@
                       }
                     ],
                     "fieldName": "saveFilter2",
+                    "analytics": {
+                      "track": true,
+                      "id": "download_beneficiary_id"
+                    },
                     "properties": {
                       "size": "large",
                       "type": "primary",
@@ -2343,6 +2408,10 @@
                     {
                       "key": "uniqueBeneficiaryIdModel",
                       "value": "{{latestBeneficiaryIdModel}}"
+                    },
+                    {
+                      "key": "purpose",
+                      "value": "register_household"
                     }
                   ],
                   "name": "HOUSEHOLD",
@@ -2351,6 +2420,9 @@
               }
             ],
             "fieldName": "registerBeneficiary",
+            "analytics": {
+              "track": true
+            },
             "mandatory": true,
             "properties": {
               "size": "large",
@@ -2395,6 +2467,9 @@
               }
             ],
             "fieldName": "searchScanBeneficiaryButton",
+            "analytics": {
+              "track": true
+            },
             "scanLimit": 1,
             "showLabel": true,
             "properties": {
@@ -2736,6 +2811,10 @@
                     {
                       "key": "HouseholdClientReferenceId",
                       "value": "{{navigation.HouseholdClientReferenceId}}"
+                    },
+                    {
+                      "key": "purpose",
+                      "value": "record_delivery"
                     }
                   ],
                   "name": "deliverySuccess",
@@ -3113,6 +3192,10 @@
                 {
                   "key": "HouseholdClientReferenceId",
                   "value": "{{navigation.HouseholdClientReferenceId}}"
+                },
+                {
+                  "key": "purpose",
+                  "value": "record_delivery"
                 }
               ],
               "name": "deliverySuccess",
@@ -6656,6 +6739,10 @@
                 {
                   "key": "HouseholdClientReferenceId",
                   "value": "{{navigation.HouseholdClientReferenceId}}"
+                },
+                {
+                  "key": "purpose",
+                  "value": "record_redose"
                 }
               ],
               "name": "deliverySuccess",
@@ -6686,7 +6773,20 @@
     "version": 1,
     "disabled": false,
     "isSelected": true,
-    "initialPage": "searchBeneficiary"
+    "initialPage": "searchBeneficiary",
+    "analytics": {
+      "enabled": true,
+      "track": [
+        "screens",
+        "navigation",
+        "backNavigation",
+        "timeOnScreen",
+        "actions"
+      ],
+      "screenContext": [
+        "purpose"
+      ]
+    }
   },
   "isActive": true,
   "auditDetails": {

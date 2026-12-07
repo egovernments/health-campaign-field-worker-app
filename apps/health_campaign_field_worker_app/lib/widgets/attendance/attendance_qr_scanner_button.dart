@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../pages/attendance_qr_scanner.dart';
+import '../../router/app_router.dart';
 import '../../utils/attendance_utils.dart';
 import '../../utils/i18_key_constants.dart' as i18;
 
@@ -115,6 +116,8 @@ class AttendanceQrScannerButton extends ResolvedFlowWidget {
       );
     }).toList();
     var manual = await Navigator.of(context).push(MaterialPageRoute(
+      // Named so telemetry can track this screen.
+      settings: const RouteSettings(name: AttendanceDigitScannerRoute.name),
       builder: (scanContext) => AttendanceDigitScannerPage(
         quantity: attendees.length,
         isGS1code: false,

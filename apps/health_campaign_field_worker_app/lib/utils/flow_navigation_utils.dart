@@ -12,6 +12,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/repositories/local/new_settlement.dart';
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'new_settlement_utils.dart';
 
 /// Configuration for a module's flow navigation
@@ -113,6 +114,7 @@ class FlowNavigationUtils {
           FlowRegistry.setConfig(flowsData);
           NavigationRegistry.setupNavigation(context);
 
+          DigitTelemetry.instance.moduleOpened(config.schemaKey, moduleData);
           final route = context.router.push(
             FlowBuilderHomeRoute(
               pageName: moduleData["initialPage"],
@@ -138,6 +140,7 @@ class FlowNavigationUtils {
       );
       NavigationRegistry.setupNavigation(context);
 
+      DigitTelemetry.instance.moduleOpened(config.schemaKey, sampleRoot);
       final route = context.router.push(
         FlowBuilderHomeRoute(
           pageName: sampleRoot["initialPage"],

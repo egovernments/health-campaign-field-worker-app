@@ -59,13 +59,14 @@ import '../sampleJsonConfigs/hf_referral.dart';
 import '../sampleJsonConfigs/inventory_reports.dart';
 import '../sampleJsonConfigs/manage_stock.dart';
 import '../sampleJsonConfigs/polio_household_strategy.dart';
-import '../sampleJsonConfigs/registration_bednet_flows.dart';
 import '../sampleJsonConfigs/polio_inside_household_monitoring.dart';
 import '../sampleJsonConfigs/polio_lqa_data_collection.dart';
 import '../sampleJsonConfigs/polio_outside_vaccination.dart';
 import '../sampleJsonConfigs/polio_stock_details.dart';
+import '../sampleJsonConfigs/registration_bednet_flows.dart';
 import '../sampleJsonConfigs/registration_smc_flows.dart';
 import '../sampleJsonConfigs/stock_reconciliation.dart';
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import '../utils/attendance_utils.dart';
 import '../utils/date_util_attendance.dart';
 import '../utils/debound.dart';
@@ -2454,6 +2455,9 @@ class _HomePageState extends LocalizedState<HomePage> {
                     FlowRegistry.setConfig(flowsData);
                     NavigationRegistry.setupNavigation(ctx);
 
+                    DigitTelemetry.instance.moduleOpened(
+                        isPolio ? 'HOUSEHOLDSTRATEGY' : 'REGISTRATION',
+                        registrationDeliveryData);
                     ctx.router.push(
                       FlowBuilderHomeRoute(
                           pageName: registrationDeliveryData["initialPage"]),
@@ -2467,6 +2471,9 @@ class _HomePageState extends LocalizedState<HomePage> {
                     FlowRegistry.setConfig(
                         fallback["flows"] as List<Map<String, dynamic>>);
                     NavigationRegistry.setupNavigation(ctx);
+                    DigitTelemetry.instance.moduleOpened(
+                        isPolio ? 'HOUSEHOLDSTRATEGY' : 'REGISTRATION',
+                        fallback);
                     ctx.router.push(
                       FlowBuilderHomeRoute(pageName: fallback["initialPage"]),
                     );
@@ -3049,6 +3056,8 @@ class _HomePageState extends LocalizedState<HomePage> {
                                 [];
                         FlowRegistry.setConfig(flowsData);
                         NavigationRegistry.setupNavigation(context);
+                        DigitTelemetry.instance
+                            .moduleOpened('ATTENDANCE', attendanceData);
                         context.router.push(
                           FlowBuilderHomeRoute(
                               pageName: attendanceData["initialPage"]),

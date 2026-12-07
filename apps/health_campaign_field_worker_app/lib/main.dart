@@ -23,6 +23,7 @@ import 'data/local_store/secure_store/secure_store.dart';
 import 'data/remote_client.dart';
 import 'pages/error_boundary.dart';
 import 'router/app_router.dart';
+import 'telemetry/telemetry_setup.dart';
 import 'utils/background_service.dart';
 import 'utils/environment_config.dart';
 import 'utils/utils.dart';
@@ -34,6 +35,7 @@ late Isar _isar;
 int i = 0;
 
 void main() async {
+  final startClock = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
 
   DartPluginRegistrant.ensureInitialized();
@@ -113,11 +115,25 @@ void main() async {
   // Register FCM background message handler
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
+  // Telemetry wiring; it starts when the app config's switch is on
+  // (TelemetrySetup.onConfigLoaded).
+  final telemetrySetup = await TelemetrySetup.initialize(
+    host: envConfig.variables.posthogHost,
+    apiKey: envConfig.variables.posthogApiKey,
+    commonProperties: {
+      'tenant_id': envConfig.variables.tenantId,
+      'app_env': envConfig.variables.envType.name,
+      'app_version': info.version,
+    },
+    startClock: startClock,
+  );
+
   runApp(MainApplication(
     appRouter: AppRouter(),
     isar: _isar,
     client: _dio,
     sql: _sql,
+    telemetrySetup: telemetrySetup,
   ));
 
 
