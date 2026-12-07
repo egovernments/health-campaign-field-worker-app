@@ -177,25 +177,28 @@ class StockDownsync {
           UserActionRemoteRepository(account.api(), actionMap: actions);
       final balances = await remote
           .search(UserActionSearchModel(clientReferenceId: keys.toList()));
-      for (final b in balances) {
-        final existing = await stores.userActions.search(
-            UserActionSearchModel(clientReferenceId: [b.clientReferenceId]));
-        if (existing.isEmpty) {
-          await stores.userActions.create(b, createOpLog: false);
-          continue;
-        }
-        final local = existing.first;
-        if (local.isSync != true) {
-          if (local.id != b.id || local.rowVersion != b.rowVersion) {
-            await stores.userActions.update(
-              local.copyWith(id: b.id, rowVersion: b.rowVersion),
-              createOpLog: false,
-            );
+      // One transaction: one storage write for every balance.
+      await stores.userActions.sql.transaction(() async {
+        for (final b in balances) {
+          final existing = await stores.userActions.search(
+              UserActionSearchModel(clientReferenceId: [b.clientReferenceId]));
+          if (existing.isEmpty) {
+            await stores.userActions.create(b, createOpLog: false);
+            continue;
           }
-          continue;
+          final local = existing.first;
+          if (local.isSync != true) {
+            if (local.id != b.id || local.rowVersion != b.rowVersion) {
+              await stores.userActions.update(
+                local.copyWith(id: b.id, rowVersion: b.rowVersion),
+                createOpLog: false,
+              );
+            }
+            continue;
+          }
+          await stores.userActions.update(b, createOpLog: false);
         }
-        await stores.userActions.update(b, createOpLog: false);
-      }
+      });
       debugPrint('StockDownsync: ${balances.length} stock balances');
     } catch (e) {
       debugPrint('StockDownsync: stock balance download failed: $e');
@@ -234,6 +237,9 @@ class StockDownsync {
       done += entries.length;
       onProgress?.call(done > total ? total : done, total);
       debugPrint('StockDownsync: $done/$total');
+      // Let the page draw the progress between batches (SQLite runs on the
+      // page's own thread in the browser).
+      await WidgetsBinding.instance.endOfFrame;
     }
     await (await SharedPreferences.getInstance())
         .setInt(_key(account), startedAt);

@@ -75,6 +75,9 @@ class BeneficiaryIdDownload {
       debugPrint('PreviewSync: beneficiary IDs $offset/$limit');
       total = offset;
       if (batch.isEmpty || response.fetchLimit == 0 || offset >= limit) break;
+      // Let the page draw the progress between batches (SQLite runs on the
+      // page's own thread in the browser).
+      await WidgetsBinding.instance.endOfFrame;
     }
     return total;
   }

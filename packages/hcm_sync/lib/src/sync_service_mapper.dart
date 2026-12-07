@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:digit_data_model/data_model.dart';
 import 'package:digit_data_model/models/entities/attendance_log.dart';
 import 'package:digit_data_model/models/entities/face_auth_event.dart';
@@ -40,7 +41,16 @@ class SyncServiceMapper extends SyncEntityMapperListener {
               entityResponse.whereType<Map<String, dynamic>>().toList();
 
           var key = response.keys.elementAt(i);
-          createDbRecords(local, entityList, key);
+          // Awaited, so a caller (e.g. a batched download) knows the
+          // records are stored before it saves its offset or fetches more.
+          // A section that cannot be stored is logged and skipped, as it was
+          // when these writes were not awaited: names with no repository of
+          // their own (e.g. UserActions) map to the household member one.
+          try {
+            await createDbRecords(local, entityList, key);
+          } catch (e, s) {
+            debugPrint('SyncServiceMapper: could not save $key: $e\n$s');
+          }
         }
       }
     } catch (e) {
@@ -48,7 +58,7 @@ class SyncServiceMapper extends SyncEntityMapperListener {
     }
   }
 
-  void createDbRecords(LocalRepository<EntityModel, EntitySearchModel> local,
+  Future<void> createDbRecords(LocalRepository<EntityModel, EntitySearchModel> local,
       List<Map<String, dynamic>> entityList, String key) async {
     switch (key) {
       case "Individuals":

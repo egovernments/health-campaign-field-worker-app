@@ -127,6 +127,23 @@ class BeneficiaryDownsync {
     return size(sorted.first);
   }
 
+  /// The download sections the preview stores, by their response name
+  /// (DataModels.getDataModelForEntityName, without its fallback).
+  static const _sections = {
+    'Households': DataModelType.household,
+    'HouseholdMembers': DataModelType.householdMember,
+    'Individuals': DataModelType.individual,
+    'ProjectBeneficiaries': DataModelType.projectBeneficiary,
+    'Tasks': DataModelType.task,
+    'SideEffects': DataModelType.sideEffect,
+    'Referrals': DataModelType.referral,
+    'HFReferrals': DataModelType.hFReferral,
+    'Services': DataModelType.service,
+  };
+
+  /// Largest batch the browser download writes at once (see [download]).
+  static const _maxWebBatchSize = 50;
+
   static String _downsyncKey(DigitAccount account, String locality) =>
       'preview.downsync.${account.project?.id}.$locality';
 
@@ -244,6 +261,9 @@ class BeneficiaryDownsync {
     final path = await _downsyncPath(account);
     final types = locals.map((r) => r.type).toSet();
     final prefs = await SharedPreferences.getInstance();
+    // SQLite runs on the page's own thread in the browser, so a large batch
+    // freezes the page while it is written. Keep batches small.
+    batchSize = batchSize.clamp(1, _maxWebBatchSize);
     for (final (index, e) in counts.entries.indexed) {
       final locality = e.key;
       var total = e.value;
@@ -264,15 +284,13 @@ class BeneficiaryDownsync {
             lastSyncedTime: state.lastSyncedTime);
         total =
             (res['DownsyncCriteria']?['totalCount'] as num?)?.toInt() ?? total;
-        // Write the sections the preview has a repository for; the mapper
-        // throws on any other (e.g. UserActions, FaceAuthEvents).
+        // Write the sections the preview has a repository for. Any other
+        // name (e.g. UserActions, FaceAuthEvents) must be left out: the
+        // mapper sends unknown names to the household member repository.
         final writable = <String, dynamic>{};
         for (final s in res.entries) {
           if (s.key == 'DownsyncCriteria') continue;
-          DataModelType? type;
-          try {
-            type = DataModels.getDataModelForEntityName(s.key);
-          } catch (_) {}
+          final type = _sections[s.key];
           if (type != null && types.contains(type)) {
             writable[s.key] = s.value;
           } else if (s.value is List && (s.value as List).isNotEmpty) {
@@ -293,6 +311,8 @@ class BeneficiaryDownsync {
             }));
         onProgress?.call(index, locality, offset > total ? total : offset, total);
         debugPrint('PreviewSync: $locality ${offset > total ? total : offset}/$total');
+        // Let the page draw the progress and handle input between batches.
+        await WidgetsBinding.instance.endOfFrame;
       }
       await prefs.setString(
           key, jsonEncode({'offset': 0, 'lastSyncedTime': startedAt}));

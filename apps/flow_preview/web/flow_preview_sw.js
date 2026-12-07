@@ -12,7 +12,8 @@
 //   under their URL and body without RequestInfo (token, timestamp). Writes
 //   (_create, _update, sign-in, sync, ID dispatch) are never cached.
 //
-// Records, the oplog and the session are in IndexedDB (SQLite), not here.
+// Records, the oplog and the session are in the browser database (SQLite in
+// a web worker, kept in OPFS or IndexedDB), not here.
 
 const CACHE = 'flow-preview-v2';
 
@@ -30,6 +31,7 @@ const CORE = [
   'icons/Icon-maskable-512.png',
   'icons/apple-touch-icon.png',
   'sqlite3.wasm',
+  'drift_worker.js',
   'canvaskit/canvaskit.js',
   'canvaskit/canvaskit.wasm',
   'canvaskit/chromium/canvaskit.js',

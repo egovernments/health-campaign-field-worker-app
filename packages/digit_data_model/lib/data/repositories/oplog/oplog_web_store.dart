@@ -6,5 +6,9 @@ abstract class OpLogWebStore {
 
   Future<void> save(int id, Map<String, dynamic> json);
 
+  /// Saves several entries at once (by id), ideally in one transaction: the
+  /// browser oplog batches the changes a sync or download makes together.
+  Future<void> saveAll(Map<int, Map<String, dynamic>> entries);
+
   Future<void> clear();
 }

@@ -40,6 +40,21 @@ class SqlOpLogStore implements OpLogWebStore {
   }
 
   @override
+  Future<void> saveAll(Map<int, Map<String, dynamic>> entries) async {
+    if (entries.isEmpty) return;
+    await _ensureTable();
+    // One transaction: one IndexedDB write for the lot.
+    await sql.transaction(() async {
+      for (final e in entries.entries) {
+        await sql.customStatement(
+          'INSERT OR REPLACE INTO preview_oplog (id, json) VALUES (?, ?)',
+          [e.key, jsonEncode(e.value)],
+        );
+      }
+    });
+  }
+
+  @override
   Future<void> clear() async {
     await _ensureTable();
     await sql.customStatement('DELETE FROM preview_oplog');

@@ -77,12 +77,34 @@ void _store(OpLog oplog) {
     _nextWebOpLogId = oplog.id + 1;
   }
   _webOpLogs[oplog.id] = oplog;
-  final store = OpLogManager.webStore;
-  if (store != null) {
-    unawaited(store.save(oplog.id, _toJson(oplog)).catchError((Object e) {
-      debugPrint('[oplog:web] could not save ${oplog.id}: $e');
-    }));
+  if (OpLogManager.webStore != null) {
+    _pendingSaves[oplog.id] = _toJson(oplog);
+    _scheduleSave();
   }
+}
+
+/// Changes not yet written to [OpLogManager.webStore], by id (latest wins).
+final Map<int, Map<String, dynamic>> _pendingSaves = {};
+bool _saveScheduled = false;
+Future<void> _saving = Future.value();
+
+/// Writes the pending changes together, once the current work yields: a sync
+/// changes many entries at once, and one write each (every one a separate
+/// IndexedDB write on the page's own thread) freezes the page. Writes run one
+/// after another, so an older one never overwrites a newer one.
+void _scheduleSave() {
+  if (_saveScheduled) return;
+  _saveScheduled = true;
+  Timer.run(() {
+    _saveScheduled = false;
+    final store = OpLogManager.webStore;
+    if (store == null || _pendingSaves.isEmpty) return;
+    final entries = Map.of(_pendingSaves);
+    _pendingSaves.clear();
+    _saving = _saving.then((_) => store.saveAll(entries)).catchError(
+        (Object e) => debugPrint(
+            '[oplog:web] could not save ${entries.length} entries: $e'));
+  });
 }
 
 Iterable<OpLog> _all(bool Function(OpLog) test) => _webOpLogs.values.where(test);
@@ -119,6 +141,8 @@ abstract class OpLogManager<T extends EntityModel> {
   /// Clears the oplog, in memory and in [webStore].
   static Future<void> clearWebEntries() async {
     _webOpLogs.clear();
+    _pendingSaves.clear();
+    await _saving;
     await webStore?.clear();
   }
 
