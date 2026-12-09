@@ -105,6 +105,10 @@ class AppConfiguration {
   @Name("BOUNDARY_LAST_LEVEL_MAX_SELECTION")
   late int? boundaryLastLevelMaxSelection;
 
+  /// MDMS `HCM.APP_CONFIG.ENABLE_TELEMETRY`; null (missing) = off.
+  @Name("ENABLE_TELEMETRY")
+  bool? enableTelemetry;
+
   @Name('STOCK_THRESHOLD_CONFIG')
   StockThresholdConfig? stockThresholdConfig;
 }

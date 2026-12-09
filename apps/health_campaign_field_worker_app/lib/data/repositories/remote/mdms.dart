@@ -372,6 +372,7 @@ class MdmsRepository {
       ..maxRadius = appConfig?.maxRadius
       ..boundaryLastLevelMaxSelection =
            appConfig?.boundaryLastLevelMaxSelection
+      ..enableTelemetry = appConfig?.enableTelemetry
       // TODO: Populate stockThresholdConfig from MDMS when available
       ..stockThresholdConfig = (StockThresholdConfig()
         ..minThreshold = 0

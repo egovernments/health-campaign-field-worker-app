@@ -183,6 +183,8 @@ class AppConfig with _$AppConfig {
     @JsonKey(name: 'PROXIMITY_SEARCH_RANGE') final double? maxRadius,
     @JsonKey(name: 'BOUNDARY_LAST_LEVEL_MAX_SELECTION')
     final int? boundaryLastLevelMaxSelection,
+    // Telemetry on/off for this tenant; missing = off.
+    @JsonKey(name: 'ENABLE_TELEMETRY') final bool? enableTelemetry,
   }) = _AppConfig;
 
   factory AppConfig.fromJson(Map<String, dynamic> json) =>

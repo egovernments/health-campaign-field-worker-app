@@ -94,8 +94,8 @@ class _SinkProvider implements TelemetryProvider {
   Future<void> register(TelemetryProperties properties) async {}
 }
 
-AppConfiguration _config({bool? enableAnalytics}) => AppConfiguration()
-  ..firebaseConfig = (FirebaseConfig()..enableAnalytics = enableAnalytics);
+AppConfiguration _config({bool? enableTelemetry}) =>
+    AppConfiguration()..enableTelemetry = enableTelemetry;
 
 Route<void> _flowPage(String name) => PageRouteBuilder<void>(
       pageBuilder: (_, __, ___) => const SizedBox(),
@@ -121,17 +121,25 @@ void main() {
   tearDown(DigitTelemetry.resetForTesting);
 
   test('switch on starts telemetry and sends app_started once', () async {
-    await telemetrySetup.onConfigLoaded(_config(enableAnalytics: true));
-    await telemetrySetup.onConfigLoaded(_config(enableAnalytics: true));
+    await telemetrySetup.onConfigLoaded(_config(enableTelemetry: true));
+    await telemetrySetup.onConfigLoaded(_config(enableTelemetry: true));
 
     expect(fake.calls, ['start', 'track:app_started:3', 'start']);
   });
 
   test('switch off or missing stops telemetry', () async {
-    await telemetrySetup.onConfigLoaded(_config(enableAnalytics: false));
+    await telemetrySetup.onConfigLoaded(_config(enableTelemetry: false));
     await telemetrySetup.onConfigLoaded(AppConfiguration());
 
     expect(fake.calls, ['stop', 'stop']);
+  });
+
+  test('old FIREBASE_CONFIG.enableAnalytics alone does not start telemetry',
+      () async {
+    await telemetrySetup.onConfigLoaded(AppConfiguration()
+      ..firebaseConfig = (FirebaseConfig()..enableAnalytics = true));
+
+    expect(fake.calls, ['stop']);
   });
 
   test('sets the APP screen rules on the tracker', () {

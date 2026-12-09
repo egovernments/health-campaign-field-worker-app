@@ -2,10 +2,11 @@
 
 Shared context for the telemetry work. Read this first before coding, and update it after every decision.
 
-- **Last updated:** 2026-12-07 (TEMP test code reverted; config team guide created; all work staged for commit)
+- **Last updated:** 2026-12-09 (row 31 answered; success screen = creation marker for rows 69/71; sheet status column)
 - **Discussion page (visual version):** https://claude.ai/artifact/CmRkwA4HTzz7sS533o1erh (private to the owner until shared)
 - **Config team guide:** https://claude.ai/artifact/WNuY31xRFqcfNQgEHi2FPq
-- **Requirements:** `UX Metrics - HCM` sheet → **APK Metrics** tab (83 metrics, grouped by the Approach column)
+- **Requirements:** `UX Metrics - HCM` sheet → **APK Metrics** tab (83 metrics, grouped by the Approach column). Column G **Ready to build?** holds each row's status: Done · Dashboard only · Needs config · Small app change · New app feature · Not app data (local working copy, 2026-12-09)
+- **Status page:** https://claude.ai/artifact/4vP3Aj41SzVxZJC57gYUYG (every row with what is still needed; private to the owner until shared)
 - **Status legend:** ✅ Built · 🟢 Approved (design agreed, not coded) · 🟡 Open (needs a decision) · ⏸️ Deferred (decide at implementation) · 🔍 To check
 
 > "Approved" means the design is agreed. Code is written only after a separate implementation plan is approved.
@@ -27,9 +28,9 @@ Shared context for the telemetry work. Read this first before coding, and update
 - ✅ Reverted: `lib/telemetry/telemetry_setup.dart` `_kForceTelemetryOn = true` (2026-12-01): skipped the MDMS `FIREBASE_CONFIG.enableAnalytics` switch, which is not set for `qa`. The app test "switch off or missing stops telemetry" passes again.
 - ✅ Reverted: `packages/digit_telemetry_service/lib/src/screen_tracker.dart` `_debugLogEvent` (2026-12-01): debug builds printed `TELEMETRY_EVENT <name> <props>` for every event the tracker sent.
 - ✅ Reverted: the 4 TEMP `analytics` blocks in the polio sample `.dart` (Download IDs footer, Skip & continue, GPS field and page buttons). `_kForceSampleAefi` was reverted earlier.
-- Testing tracking now needs MDMS `enableAnalytics: true` on the tenant, plus the `analytics` config in the server FormConfig.
+- Testing tracking now needs MDMS `HCM.APP_CONFIG.ENABLE_TELEMETRY: true` on the tenant (since 2026-12-09; `FIREBASE_CONFIG.enableAnalytics` is no longer used), plus the `analytics` config in the server FormConfig.
 
-**Before release:** version bumps for `digit_telemetry_service`, `digit_flow_builder` and `digit_forms_engine` (CHANGELOGs have "Unreleased" entries); MDMS `FIREBASE_CONFIG.enableAnalytics: true` on each tenant; `analytics` blocks and `purpose` entries in the server `HOUSEHOLDSTRATEGY` FormConfig; device check of button taps.
+**Before release:** version bumps for `digit_telemetry_service`, `digit_flow_builder` and `digit_forms_engine` (CHANGELOGs have "Unreleased" entries); MDMS `HCM.APP_CONFIG.ENABLE_TELEMETRY: true` on each tenant that should send (plus the APP_CONFIG schema update if it rejects unknown fields); `analytics` blocks and `purpose` entries in the server `HOUSEHOLDSTRATEGY` FormConfig; device check of button taps.
 
 ---
 
@@ -79,7 +80,7 @@ One front door: app code calls only `DigitTelemetry.instance` (no `BuildContext`
 | Examples | `searchBeneficiary`, `HOUSEHOLD/householdLocation`, `deliverySuccess` | `LanguageSelectionRoute`, `LoginRoute`, `HomeRoute`, `ProfileRoute` |
 | Name | From config (see rules below) | Route name as is (decided) |
 | `module` | Flow config opened from home, e.g. `REGISTRATION` | `APP`; the flow's module when opened from inside a flow (decided) |
-| Turned on by | Module `analytics` block, `"screens"` in `track` | App rule in code (`appPolicy`) + MDMS kill switch |
+| Turned on by | Module `analytics` block, `"screens"` in `track` | App rule in code (`appPolicy`) + MDMS kill switch (`APP_CONFIG.ENABLE_TELEMETRY`) |
 
 **Screen name rules (dynamic)**
 
@@ -151,7 +152,7 @@ One event, `action`, per tracked tap. Sheet rows 15 (Engagement Rate) and 16–4
 - `TrackCapability.actions` (`"actions"` in `track`, master switch); `DigitTelemetry.instance.actionTapped(widget, widgetType:, actionTypes:, properties:)` (implemented in `ScreenTracker`) sends `action` for the current screen (keeps its params for `screenContext`); fixed properties never replace standard keys.
 - `TelemetrySetup` sets `FlowBuilderEvents.onWidgetTap` → `DigitTelemetry.instance.actionTapped`.
 - Enumeration config (`.dart` + `.json`): `"actions"` added to `analytics.track`; `"analytics": {"track": true}` on `registerBeneficiary`, `searchScanBeneficiaryButton`, `openMemberCard`, `addMemberButton`, `editIndividualButton`, `householdEditButton`, `redoseButton`, `unableToDeliverButton`, `recordCycle`; with `id`: `saveFilter` (Search filter popup) = `apply_search_filter`, `saveFilter` (Household Overview) + `saveFilter2` (Search) = `download_beneficiary_id`.
-- Not yet: row 31 (`goForVaccinateButton`, meaning unconfirmed); extras (Action opener, Vaccinated Elsewhere, View details, Skip & continue) to propose later; Dart buttons; other modules.
+- Not yet: row 31 (`goForVaccinateButton`, confirmed 2026-12-09 as the row's button; not switched on yet); extras (Action opener, Vaccinated Elsewhere, View details, Skip & continue) to propose later; Dart buttons; other modules.
 
 **Three kinds of buttons**
 
@@ -334,6 +335,11 @@ Tick each box when coded and verified. ☑️ = coded + unit tests pass, device 
 | 2026-12-04 | Step into a module (gap 10) is sent with `module: APP` under the APP rules, not the module's (user) |
 | 2026-12-04 | APP rules also send forward and back steps and time on screen (gap 12); this also turns on the gap 10 entry step |
 | 2026-12-07 | All TEMP test code reverted (force-on, force-sample, event logging, 4 test-only `analytics` blocks). The config team guide (https://claude.ai/artifact/WNuY31xRFqcfNQgEHi2FPq) is the reference for enabling analytics from config |
+| 2026-12-09 | Row 31 "Deliver Intervention" (Polio) = vaccinate only = `goForVaccinateButton` ("Go for vaccinate", member action popup on `householdOverview`); not Vaccinated Elsewhere; row 35 stays `recordCycle` (user) |
+| 2026-12-09 | For now the success screen marks a successful creation: rows 69 and 71 are funnels ending at `navigated` `HOUSEHOLD/beneficiaryDetails` → `householdOverview` (the rows 3/5 marker); no `record_saved` needed for them. A failed save still shows the success screen, so these rates can read slightly high (user) |
+| 2026-12-09 | Rows 59 and 61 are PostHog funnels with any start and any later end in a module (time to convert, drop-off); they count users or sessions, not attempts. Row 60 still needs a failure event. Row 82 needs the picked filter values (new app feature) |
+| 2026-12-09 | Sheet column G "Done?" replaced by "Ready to build?", one status per row: Done 22, Dashboard only 5, Needs config 36, Small app change 15, New app feature 3, Not app data 2 (user) |
+| 2026-12-09 | Telemetry on/off moved from `HCM.FIREBASE_CONFIG.enableAnalytics` to a new field `HCM.APP_CONFIG.ENABLE_TELEMETRY` (missing = off, no fallback). Reason: `enableAnalytics` (added 2024) was never read by any code and its intent is unknown. Same pattern as `BOUNDARY_LAST_LEVEL_MAX_SELECTION`. `enableAnalytics` stays in the model, unused (user) |
 
 ---
 
@@ -344,7 +350,7 @@ Tick each box when coded and verified. ☑️ = coded + unit tests pass, device 
   2. Household Overview header Back is a NAVIGATION push to `searchBeneficiary`, not a pop: recorded `forward` (phone back gives `back`) and the stack gains a duplicate Search. App behaviour bug, not telemetry.
   3. `CurrentBoundaryRoute` (select village) is `APP` on entry but `HOUSEHOLDSTRATEGY` on exit (Back from Search, `BACK_NAVIGATION` HOME, lands on it before Home); no `navigated` from it to `searchBeneficiary` (module starts fresh). Revisit with Flow start/finish (type 6). **2026-12-04:** the missing `navigated` is solved by gap 10 (sent as `APP`, once gap 12 is on); the exit part is still open.
 
-- 🔍 Is `FIREBASE_CONFIG.enableAnalytics` true on dev? If false, nothing is sent (check on the device test)
+- 🔍 Is `FIREBASE_CONFIG.enableAnalytics` true on dev? If false, nothing is sent (check on the device test) — superseded 2026-12-09: the switch is now `APP_CONFIG.ENABLE_TELEMETRY`, not set on any tenant yet
 - 🔍 Do pre-login anonymous screens join the user after `identify`? (test on our PostHog server)
 - 🔍 Does the server FormConfig schema accept the extra `analytics` key, and does the admin console keep unknown keys on save?
 - 🟡 No campaign/project property is sent yet (charts split by tenant, not campaign)

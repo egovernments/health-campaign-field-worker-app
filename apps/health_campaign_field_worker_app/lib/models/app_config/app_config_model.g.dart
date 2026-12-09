@@ -285,6 +285,7 @@ _$AppConfigImpl _$$AppConfigImplFromJson(Map<String, dynamic> json) =>
       maxRadius: (json['PROXIMITY_SEARCH_RANGE'] as num?)?.toDouble(),
       boundaryLastLevelMaxSelection:
           (json['BOUNDARY_LAST_LEVEL_MAX_SELECTION'] as num?)?.toInt(),
+      enableTelemetry: json['ENABLE_TELEMETRY'] as bool?,
     );
 
 Map<String, dynamic> _$$AppConfigImplToJson(_$AppConfigImpl instance) =>
@@ -297,6 +298,7 @@ Map<String, dynamic> _$$AppConfigImplToJson(_$AppConfigImpl instance) =>
       'PROXIMITY_SEARCH_RANGE': instance.maxRadius,
       'BOUNDARY_LAST_LEVEL_MAX_SELECTION':
           instance.boundaryLastLevelMaxSelection,
+      'ENABLE_TELEMETRY': instance.enableTelemetry,
     };
 
 _$IdTypeOptionsImpl _$$IdTypeOptionsImplFromJson(Map<String, dynamic> json) =>

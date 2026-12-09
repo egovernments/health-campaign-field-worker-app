@@ -65,14 +65,15 @@ class TelemetrySetup {
       _telemetry.routeObserver(resolveTelemetryRoute);
 
   /// Turns telemetry on or off from the app config (MDMS
-  /// `HCM-FIELD-APP-CONFIG.FIREBASE_CONFIG.enableAnalytics`). Called each
-  /// time the app config is loaded; telemetry stays off until then.
+  /// `HCM.APP_CONFIG.ENABLE_TELEMETRY`; missing = off). Called each time the
+  /// app config is loaded; telemetry stays off until then.
+  /// `FIREBASE_CONFIG.enableAnalytics` is not used for telemetry.
   ///
   /// `start()` does nothing when `.env` has no telemetry host or key, so
   /// both the config switch and `.env` must allow it.
   Future<void> onConfigLoaded(AppConfiguration config) async {
     try {
-      if (config.firebaseConfig?.enableAnalytics == true) {
+      if (config.enableTelemetry == true) {
         await _telemetry.start();
         if (!_appStartedSent && _telemetry.isEnabled) {
           _appStartedSent = true;

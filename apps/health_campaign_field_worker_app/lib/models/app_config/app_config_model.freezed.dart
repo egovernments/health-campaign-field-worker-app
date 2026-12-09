@@ -2747,7 +2747,10 @@ mixin _$AppConfig {
   @JsonKey(name: 'PROXIMITY_SEARCH_RANGE')
   double? get maxRadius => throw _privateConstructorUsedError;
   @JsonKey(name: 'BOUNDARY_LAST_LEVEL_MAX_SELECTION')
-  int? get boundaryLastLevelMaxSelection => throw _privateConstructorUsedError;
+  int? get boundaryLastLevelMaxSelection =>
+      throw _privateConstructorUsedError; // Telemetry on/off for this tenant; missing = off.
+  @JsonKey(name: 'ENABLE_TELEMETRY')
+  bool? get enableTelemetry => throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
   @JsonKey(ignore: true)
@@ -2768,7 +2771,8 @@ abstract class $AppConfigCopyWith<$Res> {
       @JsonKey(name: 'TENANT_ID') String? tenantId,
       @JsonKey(name: 'PROXIMITY_SEARCH_RANGE') double? maxRadius,
       @JsonKey(name: 'BOUNDARY_LAST_LEVEL_MAX_SELECTION')
-      int? boundaryLastLevelMaxSelection});
+      int? boundaryLastLevelMaxSelection,
+      @JsonKey(name: 'ENABLE_TELEMETRY') bool? enableTelemetry});
 }
 
 /// @nodoc
@@ -2791,6 +2795,7 @@ class _$AppConfigCopyWithImpl<$Res, $Val extends AppConfig>
     Object? tenantId = freezed,
     Object? maxRadius = freezed,
     Object? boundaryLastLevelMaxSelection = freezed,
+    Object? enableTelemetry = freezed,
   }) {
     return _then(_value.copyWith(
       networkDetection: null == networkDetection
@@ -2821,6 +2826,10 @@ class _$AppConfigCopyWithImpl<$Res, $Val extends AppConfig>
           ? _value.boundaryLastLevelMaxSelection
           : boundaryLastLevelMaxSelection // ignore: cast_nullable_to_non_nullable
               as int?,
+      enableTelemetry: freezed == enableTelemetry
+          ? _value.enableTelemetry
+          : enableTelemetry // ignore: cast_nullable_to_non_nullable
+              as bool?,
     ) as $Val);
   }
 }
@@ -2841,7 +2850,8 @@ abstract class _$$AppConfigImplCopyWith<$Res>
       @JsonKey(name: 'TENANT_ID') String? tenantId,
       @JsonKey(name: 'PROXIMITY_SEARCH_RANGE') double? maxRadius,
       @JsonKey(name: 'BOUNDARY_LAST_LEVEL_MAX_SELECTION')
-      int? boundaryLastLevelMaxSelection});
+      int? boundaryLastLevelMaxSelection,
+      @JsonKey(name: 'ENABLE_TELEMETRY') bool? enableTelemetry});
 }
 
 /// @nodoc
@@ -2862,6 +2872,7 @@ class __$$AppConfigImplCopyWithImpl<$Res>
     Object? tenantId = freezed,
     Object? maxRadius = freezed,
     Object? boundaryLastLevelMaxSelection = freezed,
+    Object? enableTelemetry = freezed,
   }) {
     return _then(_$AppConfigImpl(
       networkDetection: null == networkDetection
@@ -2892,6 +2903,10 @@ class __$$AppConfigImplCopyWithImpl<$Res>
           ? _value.boundaryLastLevelMaxSelection
           : boundaryLastLevelMaxSelection // ignore: cast_nullable_to_non_nullable
               as int?,
+      enableTelemetry: freezed == enableTelemetry
+          ? _value.enableTelemetry
+          : enableTelemetry // ignore: cast_nullable_to_non_nullable
+              as bool?,
     ));
   }
 }
@@ -2907,7 +2922,8 @@ class _$AppConfigImpl implements _AppConfig {
       @JsonKey(name: 'TENANT_ID') this.tenantId,
       @JsonKey(name: 'PROXIMITY_SEARCH_RANGE') this.maxRadius,
       @JsonKey(name: 'BOUNDARY_LAST_LEVEL_MAX_SELECTION')
-      this.boundaryLastLevelMaxSelection});
+      this.boundaryLastLevelMaxSelection,
+      @JsonKey(name: 'ENABLE_TELEMETRY') this.enableTelemetry});
 
   factory _$AppConfigImpl.fromJson(Map<String, dynamic> json) =>
       _$$AppConfigImplFromJson(json);
@@ -2933,10 +2949,14 @@ class _$AppConfigImpl implements _AppConfig {
   @override
   @JsonKey(name: 'BOUNDARY_LAST_LEVEL_MAX_SELECTION')
   final int? boundaryLastLevelMaxSelection;
+// Telemetry on/off for this tenant; missing = off.
+  @override
+  @JsonKey(name: 'ENABLE_TELEMETRY')
+  final bool? enableTelemetry;
 
   @override
   String toString() {
-    return 'AppConfig(networkDetection: $networkDetection, persistenceMode: $persistenceMode, syncMethod: $syncMethod, syncTrigger: $syncTrigger, tenantId: $tenantId, maxRadius: $maxRadius, boundaryLastLevelMaxSelection: $boundaryLastLevelMaxSelection)';
+    return 'AppConfig(networkDetection: $networkDetection, persistenceMode: $persistenceMode, syncMethod: $syncMethod, syncTrigger: $syncTrigger, tenantId: $tenantId, maxRadius: $maxRadius, boundaryLastLevelMaxSelection: $boundaryLastLevelMaxSelection, enableTelemetry: $enableTelemetry)';
   }
 
   @override
@@ -2959,7 +2979,9 @@ class _$AppConfigImpl implements _AppConfig {
             (identical(other.boundaryLastLevelMaxSelection,
                     boundaryLastLevelMaxSelection) ||
                 other.boundaryLastLevelMaxSelection ==
-                    boundaryLastLevelMaxSelection));
+                    boundaryLastLevelMaxSelection) &&
+            (identical(other.enableTelemetry, enableTelemetry) ||
+                other.enableTelemetry == enableTelemetry));
   }
 
   @JsonKey(ignore: true)
@@ -2972,7 +2994,8 @@ class _$AppConfigImpl implements _AppConfig {
       syncTrigger,
       tenantId,
       maxRadius,
-      boundaryLastLevelMaxSelection);
+      boundaryLastLevelMaxSelection,
+      enableTelemetry);
 
   @JsonKey(ignore: true)
   @override
@@ -2998,7 +3021,9 @@ abstract class _AppConfig implements AppConfig {
       @JsonKey(name: 'TENANT_ID') final String? tenantId,
       @JsonKey(name: 'PROXIMITY_SEARCH_RANGE') final double? maxRadius,
       @JsonKey(name: 'BOUNDARY_LAST_LEVEL_MAX_SELECTION')
-      final int? boundaryLastLevelMaxSelection}) = _$AppConfigImpl;
+      final int? boundaryLastLevelMaxSelection,
+      @JsonKey(name: 'ENABLE_TELEMETRY')
+      final bool? enableTelemetry}) = _$AppConfigImpl;
 
   factory _AppConfig.fromJson(Map<String, dynamic> json) =
       _$AppConfigImpl.fromJson;
@@ -3024,6 +3049,9 @@ abstract class _AppConfig implements AppConfig {
   @override
   @JsonKey(name: 'BOUNDARY_LAST_LEVEL_MAX_SELECTION')
   int? get boundaryLastLevelMaxSelection;
+  @override // Telemetry on/off for this tenant; missing = off.
+  @JsonKey(name: 'ENABLE_TELEMETRY')
+  bool? get enableTelemetry;
   @override
   @JsonKey(ignore: true)
   _$$AppConfigImplCopyWith<_$AppConfigImpl> get copyWith =>
