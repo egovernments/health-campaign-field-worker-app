@@ -8,6 +8,7 @@ import 'package:digit_flow_builder/router/flow_builder_routes.gm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:flow_preview/src/flows/app_functions.dart';
 import 'package:flow_preview/src/flows/app_actions/app_actions.dart';
 import 'package:flow_preview/src/flows/config_loader.dart';
 import 'package:flow_preview/src/account/digit_account.dart';
@@ -67,6 +68,9 @@ Future<void> launchModule(
     dynamicEntityModelListener: EntityModelMapMapper(),
   );
   WidgetRegistry.initialize();
+  // The app's custom template functions ({{fn:getUserFacilityId()}} ...),
+  // registered from its home page.
+  FunctionRegistries(context).registerAll();
   // FlowRegistry ignores a list it has already seen, so always pass a copy.
   FlowRegistry.setConfig(List<Map<String, dynamic>>.of(module.flows));
   NavigationRegistry.setupNavigation(context);

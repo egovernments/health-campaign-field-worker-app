@@ -130,7 +130,7 @@ class PreviewRepositories extends StatelessWidget {
   }
 }
 
-/// Search graph used by the registration and complaints modules in the field
+/// Search graph used by the registration, complaints and stock modules in the field
 /// worker app (apps/health_campaign_field_worker_app/lib/pages/home.dart).
 /// The preview uses it for every config so searches across linked records
 /// work.
@@ -181,6 +181,41 @@ List<RelationshipMapping> previewRelationships(BeneficiaryType type) => [
           to: 'pgrService',
           localKey: 'relatedClientReferenceId',
           foreignKey: 'clientReferenceId'),
+      // Stock and stock reconciliation, as the app's INVENTORY and
+      // STOCKRECONCILIATION modules set them up. Without the projectResource
+      // and productVariant links the stock screens load no product variants,
+      // so {{fn:getProjectProductVariantIds()}} was empty and the incoming
+      // transactions search (productVariantId in []) matched nothing.
+      const RelationshipMapping(
+          from: 'facility',
+          to: 'projectFacility',
+          localKey: 'id',
+          foreignKey: 'facilityId'),
+      const RelationshipMapping(
+          from: 'projectResource',
+          to: 'projectFacility',
+          localKey: 'projectId',
+          foreignKey: 'projectId'),
+      const RelationshipMapping(
+          from: 'productVariant',
+          to: 'projectResource',
+          localKey: 'id',
+          foreignKey: 'resource'),
+      const RelationshipMapping(
+          from: 'stock',
+          to: 'facility',
+          localKey: 'facilityId',
+          foreignKey: 'id'),
+      const RelationshipMapping(
+          from: 'stockReconciliation',
+          to: 'facility',
+          localKey: 'facilityId',
+          foreignKey: 'id'),
+      const RelationshipMapping(
+          from: 'stockReconciliation',
+          to: 'productVariant',
+          localKey: 'productVariantId',
+          foreignKey: 'id'),
       if (type == BeneficiaryType.household)
         const RelationshipMapping(
           from: 'projectBeneficiary',
@@ -229,6 +264,24 @@ const List<NestedModelMapping> previewNestedMappings = [
         localKey: 'clientReferenceId',
         foreignKey: 'relatedClientReferenceId',
         type: NestedMappingType.one,
+      ),
+    },
+  ),
+  // The stock screens read a project facility's facility and resources.
+  NestedModelMapping(
+    rootModel: 'projectFacility',
+    fields: {
+      'facility': NestedFieldMapping(
+        table: 'facility',
+        localKey: 'facilityId',
+        foreignKey: 'id',
+        type: NestedMappingType.one,
+      ),
+      'projectResources': NestedFieldMapping(
+        table: 'projectResource',
+        localKey: 'projectId',
+        foreignKey: 'projectId',
+        type: NestedMappingType.many,
       ),
     },
   ),
