@@ -17,6 +17,7 @@ import 'package:flow_preview/src/core/platform/browser.dart' show isOnline;
 import 'package:flow_preview/src/account/digit_account.dart';
 import 'package:flow_preview/src/core/ui.dart';
 import 'package:flow_preview/src/sync/upload/preview_sync.dart';
+import 'package:flow_preview/src/sync/upload/sync_error.dart';
 import 'package:flow_preview/src/sync/beneficiary_ids/beneficiary_id_download.dart';
 
 /// Bumped after a sync so the pending count refreshes at once.
@@ -82,7 +83,7 @@ Future<void> runManualSync(BuildContext context) async {
     label: error == null && left == 0
         ? tr(context, 'SYNC_DIALOG_DATA_SYNCED_TITLE')
         : '${tr(context, 'SYNC_DIALOG_SYNC_FAILED_TITLE')}\n'
-            '${error ?? '$left records not synced: '
+            '${error != null ? syncErrorText(error) : '$left records not synced: '
                 '${OpLogManager.pendingSummary(userId).join(', ')}'}',
     primaryAction: DigitDialogActions(
       label: tr(context, 'SYNC_DIALOG_CLOSE_BUTTON_LABEL'),
@@ -125,7 +126,7 @@ Future<int> runIdDownload(BuildContext context) async {
       barrierDismissible: true,
       label: error == null
           ? '${tr(context, 'TOTAL_BENEFICIARY_IDS')}: $count'
-          : '${tr(context, 'FAILED_BENEFICIARY_IDS')}\n$error',
+          : '${tr(context, 'FAILED_BENEFICIARY_IDS')}\n${syncErrorText(error)}',
       primaryAction: DigitDialogActions(
         label: tr(context, 'SYNC_DIALOG_CLOSE_BUTTON_LABEL'),
         action: (ctx) => Navigator.pop(ctx),
