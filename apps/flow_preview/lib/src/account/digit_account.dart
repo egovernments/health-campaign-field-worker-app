@@ -11,7 +11,12 @@ import 'package:flow_preview/src/embed/embed.dart' show isEmbedded;
 import 'package:flow_preview/src/data/master_data.dart';
 import 'package:flow_preview/src/core/saved_session.dart';
 import 'package:flow_preview/src/messages/messages_loader.dart'
-    show MessageServerSettings, fetchMessagesFor, fetchProjectConfigs, useDevProxy;
+    show
+        MessageServerSettings,
+        fetchMessagesFor,
+        fetchProjectConfigs,
+        prefetchMdmsOptions,
+        useDevProxy;
 import 'package:flow_preview/src/core/session.dart';
 import 'package:flow_preview/src/core/http.dart';
 import 'package:flow_preview/src/data/repositories.dart' show PreviewIsar;
@@ -503,6 +508,7 @@ class DigitAccount extends ChangeNotifier {
       notifyListeners();
     }
     unawaited(_prefetchModuleMessages());
+    unawaited(prefetchMdmsOptions(projectConfigs));
   }
 
   /// Fetches every module's messages once while online, as the app downloads

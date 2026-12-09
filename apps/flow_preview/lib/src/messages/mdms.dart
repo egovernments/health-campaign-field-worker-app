@@ -65,6 +65,37 @@ Future<List<Map<String, dynamic>>> mdmsSearch(
   ];
 }
 
+/// Every "MODULE.MASTER" schemaCode in [node].
+Set<String> _schemaCodes(dynamic node) {
+  final codes = <String>{};
+  void collect(dynamic n) {
+    if (n is Map) {
+      final code = n['schemaCode'];
+      if (code is String && code.split('.').length == 2) codes.add(code);
+      n.values.forEach(collect);
+    } else if (n is List) {
+      n.forEach(collect);
+    }
+  }
+
+  collect(node);
+  return codes;
+}
+
+/// Fetches the option lists every config of the project uses, once while
+/// online, as the app loads them during project sync: the service worker
+/// keeps the responses, so a module opened offline later still has its
+/// options (a stock flow opened offline said "Could not load mdms options").
+Future<void> prefetchMdmsOptions(List<Map<String, dynamic>> configs) async {
+  for (final code in _schemaCodes(configs)) {
+    try {
+      await mdmsSearch(code);
+    } catch (_) {
+      // Offline or not on this server: the module says so when opened.
+    }
+  }
+}
+
 /// Same as the app's `enrichFormSchemasWithEnumsForForms`
 /// (apps/health_campaign_field_worker_app/lib/blocs/project/project.dart):
 /// every node with a two-part `schemaCode` ("MODULE.MASTER") gets its
@@ -72,18 +103,7 @@ Future<List<Map<String, dynamic>>> mdmsSearch(
 /// Returns the schema codes that were filled and those that failed.
 Future<({List<String> filled, List<String> failed})> enrichWithMdmsOptions(
     List<Map<String, dynamic>> flows) async {
-  final codes = <String>{};
-  void collect(dynamic node) {
-    if (node is Map) {
-      final code = node['schemaCode'];
-      if (code is String && code.split('.').length == 2) codes.add(code);
-      node.values.forEach(collect);
-    } else if (node is List) {
-      node.forEach(collect);
-    }
-  }
-
-  collect(flows);
+  final codes = _schemaCodes(flows);
   final byCode = <String, List<Map<String, dynamic>>>{};
   final failed = <String>[];
   for (final code in codes) {
