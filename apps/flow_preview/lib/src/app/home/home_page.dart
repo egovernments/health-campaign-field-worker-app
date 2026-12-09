@@ -158,7 +158,14 @@ class AppHomePage extends StatelessWidget {
       ),
       (
         'HOME_TRANSIT_POST_LABEL',
-        () => appOnly(Icons.local_shipping_outlined, 'HOME_TRANSIT_POST_LABEL'),
+        // The outside-household vaccination flow (transit posts and other
+        // places outside households), as the app's outside_household branch
+        // opens it; without that config, an app-only page.
+        () => configFor(const ['OUTSIDEHOUSEHOLD']) != null
+            ? module(Icons.local_shipping_outlined, 'HOME_TRANSIT_POST_LABEL',
+                const ['OUTSIDEHOUSEHOLD'])
+            : appOnly(
+                Icons.local_shipping_outlined, 'HOME_TRANSIT_POST_LABEL'),
       ),
       (
         'HOME_CLOSE_HOUSEHOLD_LABEL',
