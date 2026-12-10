@@ -340,6 +340,7 @@ Tick each box when coded and verified. ☑️ = coded + unit tests pass, device 
 | 2026-12-09 | Rows 59 and 61 are PostHog funnels with any start and any later end in a module (time to convert, drop-off); they count users or sessions, not attempts. Row 60 still needs a failure event. Row 82 needs the picked filter values (new app feature) |
 | 2026-12-09 | Sheet column G "Done?" replaced by "Ready to build?", one status per row: Done 22, Dashboard only 5, Needs config 36, Small app change 15, New app feature 3, Not app data 2 (user) |
 | 2026-12-09 | Telemetry on/off moved from `HCM.FIREBASE_CONFIG.enableAnalytics` to a new field `HCM.APP_CONFIG.ENABLE_TELEMETRY` (missing = off, no fallback). Reason: `enableAnalytics` (added 2024) was never read by any code and its intent is unknown. Same pattern as `BOUNDARY_LAST_LEVEL_MAX_SELECTION`. `enableAnalytics` stays in the model, unused (user) |
+| 2026-12-10 | Connectivity events (built, no timer): `offline` at the exact drop (no Wi-Fi/mobile), `online` only after an `offline`, with `network_type` (`wifi`/`mobile`) and `offline_seconds` worked out in the app; short drops are sent too (filter `offline_seconds` on the dashboard). Switched on by `connectivity` in the APP rules (`TrackCapability.connectivity`); listener in `TelemetrySetup` (`connectivity_plus`). Drop time is in memory only: if the app is closed during an outage, no `online` follows (saving it was offered, not chosen). Wi-Fi without internet counts as online, as for sync (user) |
 
 ---
 

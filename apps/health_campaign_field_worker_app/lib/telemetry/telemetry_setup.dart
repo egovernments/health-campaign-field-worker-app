@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:digit_flow_builder/telemetry/flow_builder_events.dart';
 import 'package:digit_forms_engine/telemetry/forms_engine_events.dart';
 import 'package:digit_telemetry_service/digit_telemetry_service.dart';
@@ -20,6 +21,8 @@ import 'app_screen_resolver.dart';
 ///   `resolveTelemetryRoute` ([routeObserver])
 /// - turn telemetry on or off from the app config, and send `app_started`
 ///   once ([onConfigLoaded])
+/// - send `offline` when the network drops and `online` when it is back,
+///   if the APP rules have `connectivity`
 ///
 /// Does not: get called by screens, blocs or buttons. They call
 /// `DigitTelemetry.instance` directly, e.g. `moduleOpened`, `identify`,
@@ -29,12 +32,21 @@ import 'app_screen_resolver.dart';
 class TelemetrySetup {
   /// Wires [telemetry] for this app. [startupTime] is the time from launch
   /// until the app was ready, sent with `app_started`.
-  TelemetrySetup(DigitTelemetry telemetry, {required Duration startupTime})
-      : _telemetry = telemetry,
-        _startupSeconds = (startupTime.inMilliseconds / 1000).round() {
+  ///
+  /// [connectivityChanges] reports the network (Wi-Fi, mobile, none);
+  /// without it no `offline` / `online` is sent. [now] is for tests.
+  TelemetrySetup(
+    DigitTelemetry telemetry, {
+    required Duration startupTime,
+    Stream<List<ConnectivityResult>>? connectivityChanges,
+    DateTime Function()? now,
+  })  : _telemetry = telemetry,
+        _startupSeconds = (startupTime.inMilliseconds / 1000).round(),
+        _now = now ?? DateTime.now {
     _telemetry.appPolicy = appScreenPolicy;
     FlowBuilderEvents.onWidgetTap = _onWidgetTap;
     FormsEngineEvents.onTap = _onFormTap;
+    connectivityChanges?.listen(_onConnectivity, onError: (_) {});
   }
 
   /// Sets up telemetry once at app start: PostHog with [host] and [apiKey]
@@ -51,10 +63,19 @@ class TelemetrySetup {
       PosthogProvider(host: host, apiKey: apiKey),
     );
     await telemetry.setSuperProperties(commonProperties);
-    return TelemetrySetup(telemetry, startupTime: startClock.elapsed);
+    return TelemetrySetup(
+      telemetry,
+      startupTime: startClock.elapsed,
+      connectivityChanges: Connectivity().onConnectivityChanged,
+    );
   }
 
   final DigitTelemetry _telemetry;
+  final DateTime Function() _now;
+
+  /// When the network dropped and `offline` was sent; null while online.
+  /// Kept in memory only, so a drop is forgotten if the app is closed.
+  DateTime? _offlineSince;
 
   /// Seconds from launch until the app was ready, sent as `app_started`.
   final int _startupSeconds;
@@ -88,6 +109,41 @@ class TelemetrySetup {
       // Telemetry must never break app start.
     }
   }
+
+  /// Online means Wi-Fi or mobile data, as for sync. `offline` is sent at
+  /// the drop; `online` only after an `offline`, with the network type and
+  /// the seconds since the drop. Repeated reports of the same state send
+  /// nothing.
+  void _onConnectivity(List<ConnectivityResult> results) {
+    try {
+      final type = results.contains(ConnectivityResult.wifi)
+          ? TelemetryEvents.wifi
+          : results.contains(ConnectivityResult.mobile)
+              ? TelemetryEvents.mobile
+              : null;
+      if (type == null) {
+        if (_offlineSince != null || !_tracksConnectivity) return;
+        _offlineSince = _now();
+        _telemetry.track(TelemetryEvents.offline);
+        return;
+      }
+      final since = _offlineSince;
+      _offlineSince = null;
+      if (since == null || !_tracksConnectivity) return;
+      _telemetry.track(TelemetryEvents.online, properties: {
+        TelemetryEvents.networkType: type,
+        TelemetryEvents.offlineSeconds: _now().difference(since).inSeconds,
+      });
+    } catch (_) {
+      // Telemetry must never break the app.
+    }
+  }
+
+  /// Telemetry is on and the APP rules have `connectivity`.
+  bool get _tracksConnectivity =>
+      _telemetry.isEnabled &&
+      _telemetry.appPolicy.tracksModule(TelemetryEvents.appModule) &&
+      _telemetry.appPolicy.capabilities.contains(TrackCapability.connectivity);
 
   /// Sends a tracked flow-builder tap. The tracker adds the module, screen
   /// and `screenContext`, and drops it unless the module's `analytics.track`

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:digit_flow_builder/telemetry/flow_builder_events.dart';
 import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:flutter/widgets.dart';
@@ -37,9 +40,14 @@ class _FakeTelemetry implements DigitTelemetry {
     _enabled = false;
   }
 
+  /// Every app-level event with its properties.
+  final tracked = <(String, TelemetryProperties?)>[];
+
   @override
-  Future<void> track(String event, {TelemetryProperties? properties}) async =>
-      calls.add('track:$event:${properties?['seconds']}');
+  Future<void> track(String event, {TelemetryProperties? properties}) async {
+    calls.add('track:$event:${properties?['seconds']}');
+    tracked.add((event, properties));
+  }
   @override
   Future<void> identify(String userId,
       {TelemetryProperties? properties}) async {}
@@ -214,6 +222,100 @@ void main() {
         format: 'button', config: {'fieldName': 'untracked'});
 
     expect(fake.calls, ['track:action:null']);
+  });
+
+  group('offline / online', () {
+    late StreamController<List<ConnectivityResult>> network;
+    late DateTime clock;
+
+    const none = [ConnectivityResult.none];
+    const wifi = [ConnectivityResult.wifi];
+    const mobile = [ConnectivityResult.mobile];
+
+    TelemetrySetup wire() => TelemetrySetup(
+          fake,
+          startupTime: Duration.zero,
+          connectivityChanges: network.stream,
+          now: () => clock,
+        );
+
+    setUp(() async {
+      network = StreamController<List<ConnectivityResult>>();
+      clock = DateTime(2026, 12, 10, 10);
+      await fake.start();
+    });
+
+    tearDown(() => network.close());
+
+    /// Moves the clock on by [after], then reports [r].
+    Future<void> report(List<ConnectivityResult> r,
+        {Duration after = Duration.zero}) async {
+      clock = clock.add(after);
+      network.add(r);
+      await pumpEventQueue();
+    }
+
+    test('a drop sends offline at once, return sends online with type and time',
+        () async {
+      wire();
+      await report(wifi);
+      await report(none, after: const Duration(seconds: 5));
+      expect(fake.tracked.map((e) => e.$1), ['offline']);
+
+      await report(mobile, after: const Duration(seconds: 35));
+      expect(fake.tracked.map((e) => e.$1), ['offline', 'online']);
+      expect(fake.tracked.last.$2, {
+        TelemetryEvents.networkType: TelemetryEvents.mobile,
+        TelemetryEvents.offlineSeconds: 35,
+      });
+    });
+
+    test('a short drop is sent too, with its seconds', () async {
+      wire();
+      await report(none);
+      await report(wifi, after: const Duration(seconds: 2));
+      expect(fake.tracked.map((e) => e.$1), ['offline', 'online']);
+      expect(fake.tracked.last.$2, {
+        TelemetryEvents.networkType: TelemetryEvents.wifi,
+        TelemetryEvents.offlineSeconds: 2,
+      });
+    });
+
+    test('online with no drop, and repeated reports, send nothing extra',
+        () async {
+      wire();
+      await report(wifi);
+      await report([ConnectivityResult.wifi, ConnectivityResult.mobile]);
+      await report(none);
+      await report(none, after: const Duration(seconds: 3));
+      await report(wifi, after: const Duration(seconds: 3));
+      await report(mobile);
+      expect(fake.tracked.map((e) => e.$1), ['offline', 'online']);
+      expect(fake.tracked.last.$2?[TelemetryEvents.offlineSeconds], 6);
+    });
+
+    test('nothing is sent while telemetry is off', () async {
+      await fake.stop();
+      wire();
+      await report(none);
+      await report(wifi, after: const Duration(seconds: 5));
+      expect(fake.tracked, isEmpty);
+    });
+
+    test('without connectivity in the APP rules nothing is sent', () async {
+      wire();
+      fake.appPolicy = TrackingPolicy.forModule(TelemetryEvents.appModule, {
+        'enabled': true,
+        'track': ['screens'],
+      });
+      await report(none);
+      await report(wifi, after: const Duration(seconds: 5));
+      expect(fake.tracked, isEmpty);
+    });
+  });
+
+  test('APP rules have connectivity', () {
+    expect(fake.appPolicy.capabilities, contains(TrackCapability.connectivity));
   });
 
   test('bad module data never throws', () {

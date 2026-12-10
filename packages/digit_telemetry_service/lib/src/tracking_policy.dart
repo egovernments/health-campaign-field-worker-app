@@ -22,7 +22,11 @@ enum TrackCapability {
 
   /// A tap on a widget whose config switches tracking on. This is the
   /// module's master switch: without it no tap in the module is sent.
-  actions('actions');
+  actions('actions'),
+
+  /// Going offline and coming back online (`offline`, `online`). Only read
+  /// from the APP rules; a module's `track` list ignores it.
+  connectivity('connectivity');
 
   const TrackCapability(this.key);
 

@@ -21,6 +21,12 @@ abstract final class TelemetryEvents {
   /// The app is ready, sent once per launch.
   static const appStarted = 'app_started';
 
+  /// The device lost Wi-Fi and mobile data; sent at the drop.
+  static const offline = 'offline';
+
+  /// The connection is back after an [offline].
+  static const online = 'online';
+
   // ---- Property keys -------------------------------------------------------
 
   /// Module the event belongs to, e.g. `HOUSEHOLDSTRATEGY`, or [appModule].
@@ -53,6 +59,12 @@ abstract final class TelemetryEvents {
   /// `app_started`: seconds from launch until the app was ready.
   static const seconds = 'seconds';
 
+  /// `online`: [wifi] or [mobile].
+  static const networkType = 'network_type';
+
+  /// `online`: seconds from the drop until the connection came back.
+  static const offlineSeconds = 'offline_seconds';
+
   // ---- Values --------------------------------------------------------------
 
   /// `module` for screens outside any module (login, home, profile, ...).
@@ -66,4 +78,10 @@ abstract final class TelemetryEvents {
 
   /// `direction` of a step back to an earlier screen.
   static const back = 'back';
+
+  /// `network_type` when back on Wi-Fi.
+  static const wifi = 'wifi';
+
+  /// `network_type` when back on mobile data.
+  static const mobile = 'mobile';
 }
