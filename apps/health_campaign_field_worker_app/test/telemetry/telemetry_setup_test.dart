@@ -17,6 +17,7 @@ class _FakeTelemetry implements DigitTelemetry {
   late final DigitTelemetry _real;
   final calls = <String>[];
   final screens = <String>[];
+  final registered = <String, Object>{};
   bool _enabled = false;
 
   /// Lets screens and taps through the real instance.
@@ -91,7 +92,8 @@ class _SinkProvider implements TelemetryProvider {
   Future<void> capture(String event, TelemetryProperties? properties) async =>
       _fake.calls.add('track:$event:${properties?['seconds']}');
   @override
-  Future<void> register(TelemetryProperties properties) async {}
+  Future<void> register(TelemetryProperties properties) async =>
+      _fake.registered.addAll(properties);
 }
 
 AppConfiguration _config({bool? enableTelemetry}) =>
@@ -140,6 +142,15 @@ void main() {
       ..firebaseConfig = (FirebaseConfig()..enableAnalytics = true));
 
     expect(fake.calls, ['stop']);
+  });
+
+  test('device_id common property reaches the tool', () async {
+    await DigitTelemetry.instance.setSuperProperties({
+      'tenant_id': 'qa',
+      'device_id': 'a1b2c3d4e5f60718',
+    });
+
+    expect(fake.registered['device_id'], 'a1b2c3d4e5f60718');
   });
 
   test('sets the APP screen rules on the tracker', () {

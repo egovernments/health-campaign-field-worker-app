@@ -25,6 +25,7 @@ import 'pages/error_boundary.dart';
 import 'router/app_router.dart';
 import 'telemetry/telemetry_setup.dart';
 import 'utils/background_service.dart';
+import 'utils/device_id_service.dart';
 import 'utils/environment_config.dart';
 import 'utils/utils.dart';
 import 'widgets/db_error_handler.dart';
@@ -115,6 +116,9 @@ void main() async {
   // Register FCM background message handler
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
+  // Unique device ID, sent with every telemetry event (null: left out).
+  final deviceId = await AndroidDeviceIdService().getDeviceId();
+
   // Telemetry wiring; it starts when the app config's switch is on
   // (TelemetrySetup.onConfigLoaded).
   final telemetrySetup = await TelemetrySetup.initialize(
@@ -124,6 +128,7 @@ void main() async {
       'tenant_id': envConfig.variables.tenantId,
       'app_env': envConfig.variables.envType.name,
       'app_version': info.version,
+      if (deviceId != null) 'device_id': deviceId,
     },
     startClock: startClock,
   );
