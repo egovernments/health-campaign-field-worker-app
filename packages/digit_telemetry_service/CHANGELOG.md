@@ -1,6 +1,6 @@
 ## Unreleased
 
-* `TelemetryEvents.offline` / `online` (with `network_type`, `offline_seconds`) and `TrackCapability.connectivity` (`"connectivity"`), for the app's connectivity events under its APP rules
+* `TelemetryEvents.offline` / `online` (with `network_type`, `offline_seconds`) and `TrackCapability.connectivity` (`"connectivity"`), for the app's connectivity events under its APP rules; `TelemetryEvents.connectivity` (`connectionOnline` / `connectionOffline`) for the common property on every event
 
 * `ScreenTracker`: the step from an APP screen (e.g. home or boundary selection) into a module's first screen is sent as `navigated` with module `APP`, as `appPolicy` allows (it was not sent: opening a module cleared the current screen). Not sent when switching from another module, or when home is back before any module screen
 

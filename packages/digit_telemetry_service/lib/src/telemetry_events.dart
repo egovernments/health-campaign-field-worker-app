@@ -65,6 +65,10 @@ abstract final class TelemetryEvents {
   /// `online`: seconds from the drop until the connection came back.
   static const offlineSeconds = 'offline_seconds';
 
+  /// On every event: [connectionOnline] or [connectionOffline] at the
+  /// moment the event was recorded.
+  static const connectivity = 'connectivity';
+
   // ---- Values --------------------------------------------------------------
 
   /// `module` for screens outside any module (login, home, profile, ...).
@@ -84,4 +88,10 @@ abstract final class TelemetryEvents {
 
   /// `network_type` when back on mobile data.
   static const mobile = 'mobile';
+
+  /// `connectivity` while on Wi-Fi or mobile data.
+  static const connectionOnline = 'online';
+
+  /// `connectivity` while on neither.
+  static const connectionOffline = 'offline';
 }

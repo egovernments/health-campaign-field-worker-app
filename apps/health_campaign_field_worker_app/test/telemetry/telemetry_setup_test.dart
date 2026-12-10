@@ -43,10 +43,15 @@ class _FakeTelemetry implements DigitTelemetry {
   /// Every app-level event with its properties.
   final tracked = <(String, TelemetryProperties?)>[];
 
+  /// Events and `connectivity` updates in the order they happened, e.g.
+  /// `connectivity=offline`, `event:offline`.
+  final log = <String>[];
+
   @override
   Future<void> track(String event, {TelemetryProperties? properties}) async {
     calls.add('track:$event:${properties?['seconds']}');
     tracked.add((event, properties));
+    log.add('event:$event');
   }
   @override
   Future<void> identify(String userId,
@@ -54,7 +59,10 @@ class _FakeTelemetry implements DigitTelemetry {
   @override
   Future<void> reset() async {}
   @override
-  Future<void> setSuperProperties(TelemetryProperties properties) async {}
+  Future<void> setSuperProperties(TelemetryProperties properties) async {
+    final value = properties[TelemetryEvents.connectivity];
+    if (value != null) log.add('connectivity=$value');
+  }
   @override
   TrackingPolicy get appPolicy => _real.appPolicy;
   @override
@@ -311,6 +319,84 @@ void main() {
       await report(none);
       await report(wifi, after: const Duration(seconds: 5));
       expect(fake.tracked, isEmpty);
+    });
+  });
+
+  group('connectivity on every event', () {
+    late StreamController<List<ConnectivityResult>> network;
+
+    setUp(() {
+      network = StreamController<List<ConnectivityResult>>();
+    });
+
+    tearDown(() => network.close());
+
+    TelemetrySetup wire(List<ConnectivityResult>? initial) => TelemetrySetup(
+          fake,
+          startupTime: Duration.zero,
+          initialConnectivity: initial,
+          connectivityChanges: network.stream,
+        );
+
+    test('online at start sets it to online', () async {
+      wire([ConnectivityResult.mobile]);
+      await pumpEventQueue();
+      expect(fake.log, ['connectivity=online']);
+    });
+
+    test('offline at start sets it to offline, with no event', () async {
+      await fake.start();
+      wire([ConnectivityResult.none]);
+      await pumpEventQueue();
+      expect(fake.log, ['connectivity=offline']);
+    });
+
+    test('a drop and a return update it before their events', () async {
+      await fake.start();
+      wire([ConnectivityResult.wifi]);
+      network.add([ConnectivityResult.none]);
+      await pumpEventQueue();
+      network.add([ConnectivityResult.wifi]);
+      await pumpEventQueue();
+      expect(fake.log, [
+        'connectivity=online',
+        'connectivity=offline',
+        'event:offline',
+        'connectivity=online',
+        'event:online',
+      ]);
+    });
+
+    test('it is set while telemetry is off, but no events are sent',
+        () async {
+      wire(null);
+      network.add([ConnectivityResult.none]);
+      await pumpEventQueue();
+      expect(fake.log, ['connectivity=offline']);
+    });
+
+    test('repeated reports of the same state do not set it again', () async {
+      wire([ConnectivityResult.wifi]);
+      network
+        ..add([ConnectivityResult.wifi])
+        ..add([ConnectivityResult.mobile])
+        ..add([ConnectivityResult.wifi, ConnectivityResult.mobile]);
+      await pumpEventQueue();
+      expect(fake.log, ['connectivity=online']);
+    });
+
+    test('without connectivity in the APP rules it is never set', () async {
+      await fake.start();
+      wire(null);
+      fake.appPolicy = TrackingPolicy.forModule(TelemetryEvents.appModule, {
+        'enabled': true,
+        'track': ['screens'],
+      });
+      network.add([ConnectivityResult.none]);
+      await pumpEventQueue();
+      network.add([ConnectivityResult.wifi]);
+      await pumpEventQueue();
+      expect(fake.log, isEmpty);
     });
   });
 
