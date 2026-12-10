@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:digit_data_model/data_model.dart';
 import 'package:digit_flow_builder/telemetry/flow_builder_events.dart';
 import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:flutter/widgets.dart';
@@ -409,5 +410,42 @@ void main() {
         returnsNormally);
     expect(
         () => DigitTelemetry.instance.moduleOpened('X', null), returnsNormally);
+  });
+
+  group('campaign properties', () {
+    test('sends the campaign number and type', () {
+      final project = ProjectModel(
+        id: 'p1',
+        name: 'Campaign',
+        referenceID: 'CMP-2026-12-01-000123',
+        projectType: 'polio',
+      );
+      expect(TelemetrySetup.campaignProperties(project), {
+        TelemetryEvents.campaignNumber: 'CMP-2026-12-01-000123',
+        TelemetryEvents.campaignType: 'polio',
+      });
+    });
+
+    test('takes the type from additionalDetails when projectType is empty',
+        () {
+      final project = ProjectModel(
+        id: 'p1',
+        name: 'Campaign',
+        referenceID: 'CMP-1',
+        projectType: ' ',
+        additionalDetails: ProjectAdditionalDetails(
+          projectType: ProjectTypeModel(code: 'MR-DN'),
+        ),
+      );
+      expect(TelemetrySetup.campaignProperties(project), {
+        TelemetryEvents.campaignNumber: 'CMP-1',
+        TelemetryEvents.campaignType: 'MR-DN',
+      });
+    });
+
+    test('leaves out empty values', () {
+      final project = ProjectModel(id: 'p1', name: 'Campaign', referenceID: '');
+      expect(TelemetrySetup.campaignProperties(project), isEmpty);
+    });
   });
 }

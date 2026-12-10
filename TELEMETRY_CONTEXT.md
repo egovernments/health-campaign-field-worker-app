@@ -342,6 +342,7 @@ Tick each box when coded and verified. ☑️ = coded + unit tests pass, device 
 | 2026-12-09 | Telemetry on/off moved from `HCM.FIREBASE_CONFIG.enableAnalytics` to a new field `HCM.APP_CONFIG.ENABLE_TELEMETRY` (missing = off, no fallback). Reason: `enableAnalytics` (added 2024) was never read by any code and its intent is unknown. Same pattern as `BOUNDARY_LAST_LEVEL_MAX_SELECTION`. `enableAnalytics` stays in the model, unused (user) |
 | 2026-12-10 | Connectivity events (built, no timer): `offline` at the exact drop (no Wi-Fi/mobile), `online` only after an `offline`, with `network_type` (`wifi`/`mobile`) and `offline_seconds` worked out in the app; short drops are sent too (filter `offline_seconds` on the dashboard). Switched on by `connectivity` in the APP rules (`TrackCapability.connectivity`); listener in `TelemetrySetup` (`connectivity_plus`). Drop time is in memory only: if the app is closed during an outage, no `online` follows (saving it was offered, not chosen). Wi-Fi without internet counts as online, as for sync (user) |
 | 2026-12-10 | `connectivity` (`online`/`offline`) on every event as a common property: set at app start from `Connectivity().checkConnectivity()` (1 s limit; unknown until the first change if it fails) and updated by the connectivity listener before `offline`/`online` are sent. Same `connectivity` APP rule; set even before telemetry starts (the sender keeps it). Wi-Fi without internet counts as online (user) |
+| 2026-12-10 | `campaign_number` (project `referenceID`) and `campaign_type` (project `projectType`, else `additionalDetails.projectType.code`) on every event as common properties: set by `ProjectBloc.onChange` when the selected project changes (init clears it first, so login and app restart set them again; switching campaign overwrites). Built by `TelemetrySetup.campaignProperties`; empty values left out. Not gated by an APP rule (like `tenant_id`). Events before a campaign is selected don't have them (user) |
 
 ---
 
@@ -355,7 +356,7 @@ Tick each box when coded and verified. ☑️ = coded + unit tests pass, device 
 - 🔍 Is `FIREBASE_CONFIG.enableAnalytics` true on dev? If false, nothing is sent (check on the device test) — superseded 2026-12-09: the switch is now `APP_CONFIG.ENABLE_TELEMETRY`, not set on any tenant yet
 - 🔍 Do pre-login anonymous screens join the user after `identify`? (test on our PostHog server)
 - 🔍 Does the server FormConfig schema accept the extra `analytics` key, and does the admin console keep unknown keys on save?
-- 🟡 No campaign/project property is sent yet (charts split by tenant, not campaign)
+- ✅ ~~No campaign/project property is sent yet (charts split by tenant, not campaign)~~ — 2026-12-10: `campaign_number` + `campaign_type` on every event (see decisions)
 
 ---
 

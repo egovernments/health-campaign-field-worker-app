@@ -1,6 +1,7 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:digit_flow_builder/telemetry/flow_builder_events.dart';
 import 'package:digit_forms_engine/telemetry/forms_engine_events.dart';
+import 'package:digit_data_model/data_model.dart';
 import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:flutter/widgets.dart';
 
@@ -24,6 +25,9 @@ import 'app_screen_resolver.dart';
 /// - send `offline` when the network drops and `online` when it is back,
 ///   and keep `connectivity` (online / offline) on every event, if the APP
 ///   rules have `connectivity`
+///
+/// - build the selected campaign's properties ([campaignProperties]), which
+///   the project bloc sets on every event when the campaign changes
 ///
 /// Does not: get called by screens, blocs or buttons. They call
 /// `DigitTelemetry.instance` directly, e.g. `moduleOpened`, `identify`,
@@ -158,6 +162,22 @@ class TelemetrySetup {
     } catch (_) {
       // Telemetry must never break the app.
     }
+  }
+
+  /// The campaign properties for [project], put on every event once it is
+  /// the selected project: `campaign_number` (its `referenceID`) and
+  /// `campaign_type` (its `projectType`, else `additionalDetails.projectType.code`).
+  /// Empty values are left out.
+  static TelemetryProperties campaignProperties(ProjectModel project) {
+    String? present(String? value) =>
+        value == null || value.trim().isEmpty ? null : value;
+    final number = present(project.referenceID);
+    final type = present(project.projectType) ??
+        present(project.additionalDetails?.projectType?.code);
+    return {
+      if (number != null) TelemetryEvents.campaignNumber: number,
+      if (type != null) TelemetryEvents.campaignType: type,
+    };
   }
 
   /// [TelemetryEvents.wifi], [TelemetryEvents.mobile], or null when on

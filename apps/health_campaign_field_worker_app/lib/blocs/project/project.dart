@@ -12,6 +12,7 @@ import 'package:digit_data_model/models/entities/face_auth_event.dart';
 import 'package:digit_data_model/models/entities/hf_referral.dart';
 import 'package:digit_data_model/models/entities/user_action.dart';
 import 'package:digit_dss/digit_dss.dart';
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:digit_ui_components/utils/app_logger.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -41,6 +42,7 @@ import '../../models/entities/mdms_master_enums.dart';
 import '../../models/entities/mdms_module_enums.dart';
 import '../../models/entities/roles_type.dart';
 import '../../sampleJsonConfigs/new_settlement.dart';
+import '../../telemetry/telemetry_setup.dart';
 import '../../utils/download_image.dart';
 import '../../utils/environment_config.dart';
 import '../../utils/least_level_boundary_singleton.dart';
@@ -194,6 +196,21 @@ class ProjectBloc extends Bloc<ProjectEvent, ProjectState> {
         super(const ProjectState()) {
     on(_handleProjectInit);
     on(_handleProjectSelection);
+  }
+
+  /// Keeps the selected campaign's number and type on every telemetry
+  /// event. Init clears the selection first (login, app restart), so the
+  /// properties are set again after a logout; switching campaign overwrites
+  /// them.
+  @override
+  void onChange(Change<ProjectState> change) {
+    super.onChange(change);
+    final next = change.nextState.selectedProject;
+    if (next == null || next.id == change.currentState.selectedProject?.id) {
+      return;
+    }
+    DigitTelemetry.instance
+        .setSuperProperties(TelemetrySetup.campaignProperties(next));
   }
 
   FutureOr<void> _handleProjectInit(

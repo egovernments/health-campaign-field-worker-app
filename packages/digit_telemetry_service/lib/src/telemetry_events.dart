@@ -69,6 +69,14 @@ abstract final class TelemetryEvents {
   /// moment the event was recorded.
   static const connectivity = 'connectivity';
 
+  /// On every event after a campaign (project) is selected: its number
+  /// (the project's `referenceID`).
+  static const campaignNumber = 'campaign_number';
+
+  /// On every event after a campaign (project) is selected: its type
+  /// (the project's `projectType`).
+  static const campaignType = 'campaign_type';
+
   // ---- Values --------------------------------------------------------------
 
   /// `module` for screens outside any module (login, home, profile, ...).
