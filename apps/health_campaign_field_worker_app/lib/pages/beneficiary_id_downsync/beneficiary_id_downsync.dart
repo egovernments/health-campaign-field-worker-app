@@ -302,7 +302,11 @@ class _BeneficiaryIdDownSyncState extends State<BeneficiaryIdDownSyncPage> {
                       header: const Column(children: [
                         Padding(
                           padding: EdgeInsets.only(top: 4),
-                          child: BackNavigationHelpHeaderWidget(),
+                          // No help tour on this screen, so don't show a
+                          // Help button that can never be tapped.
+                          child: BackNavigationHelpHeaderWidget(
+                            showHelp: false,
+                          ),
                         ),
                       ]),
                       footer: DigitCard(
