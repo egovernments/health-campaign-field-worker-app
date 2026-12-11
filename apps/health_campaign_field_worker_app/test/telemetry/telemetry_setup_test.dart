@@ -233,6 +233,27 @@ void main() {
     expect(fake.calls, ['track:action:null']);
   });
 
+  testWidgets('Dart button taps on APP screens are sent under the APP rules',
+      (tester) async {
+    // No module is open: the village list before a registration module.
+    final observer = DigitTelemetry.instance.routeObserver(
+        (route) => TelemetryRoute.screen(route.settings.name!));
+    observer.didPush(_flowPage('CurrentBoundaryRoute'), null);
+    await tester.pump();
+
+    DigitTelemetry.instance
+        .actionTapped('select_boundary', widgetType: 'card');
+    expect(fake.calls, ['track:action:null']);
+
+    fake.appPolicy = TrackingPolicy.forModule(TelemetryEvents.appModule, {
+      'enabled': true,
+      'track': ['screens'],
+    });
+    DigitTelemetry.instance
+        .actionTapped('choose_another_boundary', widgetType: 'button');
+    expect(fake.calls, ['track:action:null']);
+  });
+
   group('offline / online', () {
     late StreamController<List<ConnectivityResult>> network;
     late DateTime clock;

@@ -1,4 +1,5 @@
 import 'package:digit_data_model/data_model.dart';
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/theme/digit_extended_theme.dart';
 import 'package:digit_ui_components/widgets/molecules/digit_card.dart';
@@ -79,6 +80,10 @@ class _CurrentBoundaryPageState extends LocalizedState<CurrentBoundaryPage> {
 
                       return InkWell(
                         onTap: () {
+                          DigitTelemetry.instance.actionTapped(
+                            'select_boundary',
+                            widgetType: 'card',
+                          );
                           context.setBoundary(boundary);
                           if (widget.onBoundarySelected != null) {
                             widget.onBoundarySelected!(context);
@@ -146,6 +151,10 @@ class _CurrentBoundaryPageState extends LocalizedState<CurrentBoundaryPage> {
                           i18.common.chooseAnotherBoundary,
                         ),
                         onPressed: () {
+                          DigitTelemetry.instance.actionTapped(
+                            'choose_another_boundary',
+                            widgetType: 'button',
+                          );
                           context.router.replaceAll([
                             BoundarySelectionRoute(),
                           ]);

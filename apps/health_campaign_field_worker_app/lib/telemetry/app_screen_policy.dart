@@ -5,7 +5,9 @@ import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 /// and back steps between these screens with the time spent on each, and the
 /// step from one of them into a module's first screen. `connectivity` sends
 /// `offline` and `online` when the network drops and comes back
-/// (`TelemetrySetup`).
+/// (`TelemetrySetup`). `actions` sends `action` for Dart buttons that call
+/// `DigitTelemetry.instance.actionTapped` (e.g. the village taps on
+/// `CurrentBoundaryRoute`).
 ///
 /// Every routed screen is tracked; add a screen key (route name, `*`
 /// wildcards allowed) to `exclude` to stop sending it.
@@ -19,6 +21,7 @@ final appScreenPolicy = TrackingPolicy.forModule(
       'backNavigation',
       'timeOnScreen',
       'connectivity',
+      'actions',
     ],
     'screens': {
       'include': ['*'],
