@@ -47,7 +47,7 @@ class _HomePageShowcaseData {
   );
 
   final stockSyncData = ShowcaseItemBuilder(
-    messageLocalizationKey: i18.homeShowcase.distributorSyncData,
+    messageLocalizationKey: i18.homeShowcase.stockSyncData,
   );
 
   final warehouseManagerManageStock = ShowcaseItemBuilder(
