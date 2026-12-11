@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:digit_ui_components/constants/AppView.dart';
+import 'package:digit_ui_components/theme/digit_extended_theme.dart';
 import 'package:digit_ui_components/widgets/atoms/table_cell.dart';
 import 'package:digit_ui_components/widgets/molecules/digit_table.dart';
 import 'package:flutter/material.dart';
@@ -67,10 +69,12 @@ class TableWidget extends ResolvedFlowWidget {
       // Resolve header template using evalContext (supports {{formData.x}}, {{itemData.x}}, etc.)
       final resolvedHeader = resolveTemplate(headerTemplate, evalContext,
           screenKey: resolved.screenKey);
+      final header = localization?.translate(resolvedHeader) ?? resolvedHeader;
 
       return DigitTableColumn(
-        header: localization?.translate(resolvedHeader) ?? resolvedHeader,
+        header: header,
         cellValue: cellValue is String ? cellValue : jsonEncode(cellValue),
+        width: _widthToFitHeader(context, header),
       );
     }).toList();
 
@@ -200,5 +204,50 @@ class TableWidget extends ResolvedFlowWidget {
         rows: rows,
       ),
     );
+  }
+
+  /// Width for a column whose header would not fit `DigitTable`'s default
+  /// text-column width, or null to keep that default.
+  ///
+  /// Every text column defaults to 140 px on mobile (170 tablet, 202
+  /// desktop) whatever its header says. The header cell pads its text by
+  /// spacer4 on both sides but sizes the text box as if only one side were
+  /// padded, so a header a little too long is drawn past its cell instead
+  /// of being ellipsised. On the last column that overflow is cut off at
+  /// the table edge (e.g. the Stock Report Details table).
+  double? _widthToFitHeader(BuildContext context, String header) {
+    final theme = Theme.of(context);
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: header,
+        style: theme.digitTextTheme(context).headingS,
+      ),
+      maxLines: 1,
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+    )..layout();
+
+    final spacers = theme.spacerTheme;
+    final neededWidth =
+        textPainter.width + 2 * spacers.spacer4 + spacers.spacer1;
+
+    // Mirror DigitTable's defaults and the factor it applies to an
+    // explicit width, so the column ends up exactly `neededWidth` wide.
+    final screenSize = MediaQuery.sizeOf(context);
+    final isMobile = AppView.isMobileView(screenSize);
+    final isTablet = AppView.isTabletView(screenSize);
+    final defaultWidth = isMobile
+        ? 140.0
+        : isTablet
+            ? 170.0
+            : 202.0;
+    if (neededWidth <= defaultWidth) return null;
+
+    final widthScale = isMobile
+        ? 0.7
+        : isTablet
+            ? 0.85
+            : 1.0;
+    return neededWidth / widthScale;
   }
 }
