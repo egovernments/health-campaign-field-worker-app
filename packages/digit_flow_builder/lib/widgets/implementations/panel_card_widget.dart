@@ -1,5 +1,6 @@
 import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/widgets/molecules/panel_cards.dart';
+import 'package:digit_ui_components/theme/digit_extended_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../../action_handler/action_config.dart';
@@ -77,6 +78,21 @@ class PanelCardWidget extends ResolvedFlowWidget {
       }
     }
 
+    // Lines shown inside the coloured panel, under the label (e.g. the MRN
+    // on the stock success screen). `description` renders below the panel.
+    final additionalDetails = (json['additionalDetails'] as List<dynamic>?)
+        ?.map((line) => resolveTemplate(line?.toString() ?? '', evalContext,
+            localization: localization,
+            screenKey: resolved.screenKey,
+            stateData: resolved.stateData))
+        .where((line) => line.trim().isNotEmpty)
+        .toList();
+    final theme = Theme.of(context);
+    final additionalDetailStyle = theme
+        .digitTextTheme(context)
+        .bodyL
+        .copyWith(color: theme.colorTheme.paper.primary);
+
     Map<String, dynamic>? primaryAction = json['primaryAction'];
     Map<String, dynamic>? secondaryAction = json['secondaryAction'];
 
@@ -126,7 +142,19 @@ class PanelCardWidget extends ResolvedFlowWidget {
     return PanelCard(
       title: label,
       type: PanelType.success,
-      description: description,
+      additionalDetails: additionalDetails == null || additionalDetails.isEmpty
+          ? null
+          : additionalDetails
+              .map((line) => Text(
+                    line,
+                    textAlign: TextAlign.center,
+                    style: additionalDetailStyle,
+                  ))
+              .toList(),
+      // An absent description resolves to '', which would still render an
+      // empty content block under the panel.
+      description:
+          description == null || description.isEmpty ? null : description,
       additionWidgets: additionalWidgets,
       actions: [
         if (primaryAction != null)

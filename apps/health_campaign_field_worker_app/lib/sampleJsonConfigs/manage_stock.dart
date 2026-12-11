@@ -1971,8 +1971,10 @@ final dynamic sampleInventoryFlows = {
         {
           "format": "panelCard",
           "label": "INVENTORY_STOCK_SUCCESS_LABEL",
-          "description":
-              "INVENTORY_STOCK_SUCCESS_MRN_DESCRIPTION {{navigation.mrnNumber}}",
+          // Shown inside the green panel, under the label.
+          "additionalDetails": [
+            "INVENTORY_STOCK_SUCCESS_MRN_DESCRIPTION {{navigation.mrnNumber}}"
+          ],
           "properties": {"type": "success"},
           "primaryAction": {
             "label": "INVENTORY_VIEW_TRANSACTION_LABEL",
