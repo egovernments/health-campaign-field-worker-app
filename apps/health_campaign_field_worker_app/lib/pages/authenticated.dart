@@ -1344,6 +1344,16 @@ class _AuthenticatedPageWrapperState extends State<AuthenticatedPageWrapper>
                   ),
                   onPressed: () {
                     Navigator.of(context, rootNavigator: true).pop();
+                    // Screens opened with Navigator.push (e.g. the DB table
+                    // viewer) are pageless routes on the nested navigator.
+                    // replaceAll only rebuilds auto_route's page stack, so
+                    // they would stay on top of Home; pop them first.
+                    context.router
+                        .innerRouterOf<StackRouter>(
+                            AuthenticatedRouteWrapper.name)
+                        ?.navigatorKey
+                        .currentState
+                        ?.popUntil((route) => route.settings is Page);
                     context.router.replaceAll([HomeRoute()]);
                   },
                   icon: Icons.home,
