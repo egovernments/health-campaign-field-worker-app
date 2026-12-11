@@ -101,9 +101,25 @@ class _ToolTipWidgetState extends State<ToolTipWidget>
   double tooltipScreenEdgePadding = 20;
   double tooltipTextPadding = 15;
 
+  /// Rendered height of the default tooltip (text + Skip/Next row + arrow
+  /// padding). The 120 px fallback below is shorter than that, so a target
+  /// with ~120-170 px free beneath it got the tooltip placed below and its
+  /// Next button pushed off screen. Only ever grows, so the slightly
+  /// different arrow padding of the two orientations can't make the
+  /// placement flip back and forth.
+  double? _measuredTooltipHeight;
+  final GlobalKey _defaultTooltipKey = GlobalKey();
+
+  void _measureDefaultTooltip(Duration _) {
+    if (!mounted) return;
+    final height = _defaultTooltipKey.currentContext?.size?.height;
+    if (height == null || height <= (_measuredTooltipHeight ?? 0)) return;
+    setState(() => _measuredTooltipHeight = height);
+  }
+
   TooltipPosition findPositionForContent(Offset position) {
     var height = 120.0;
-    height = widget.contentHeight ?? height;
+    height = widget.contentHeight ?? _measuredTooltipHeight ?? height;
     final bottomPosition =
         position.dy + ((widget.position?.getHeight() ?? 0) / 2);
     final topPosition = position.dy - ((widget.position?.getHeight() ?? 0) / 2);
@@ -337,6 +353,7 @@ class _ToolTipWidgetState extends State<ToolTipWidget>
     }
 
     if (widget.container == null) {
+      WidgetsBinding.instance.addPostFrameCallback(_measureDefaultTooltip);
       return Positioned(
         top: contentY,
         left: _getLeft(),
@@ -356,6 +373,7 @@ class _ToolTipWidgetState extends State<ToolTipWidget>
                 end: const Offset(0.0, 0.100),
               ).animate(_movingAnimation),
               child: Material(
+                key: _defaultTooltipKey,
                 type: MaterialType.transparency,
                 child: Container(
                   padding: widget.showArrow
