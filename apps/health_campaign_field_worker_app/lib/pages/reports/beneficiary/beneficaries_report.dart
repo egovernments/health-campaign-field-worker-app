@@ -15,7 +15,9 @@ import 'package:digit_ui_components/widgets/molecules/show_pop_up.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../blocs/app_initialization/app_initialization.dart';
+import '../../../blocs/localization/localization.dart';
 import '../../../blocs/projects_beneficiary_downsync/project_beneficiaries_downsync.dart';
+import '../../../data/local_store/app_shared_preferences.dart';
 import '../../../models/downsync/downsync.dart';
 import '../../../router/app_router.dart';
 import '../../../utils/i18_key_constants.dart' as i18;
@@ -67,6 +69,27 @@ class BeneficiariesReportState extends LocalizedState<BeneficiariesReportPage> {
     syncSubscription?.cancel();
     downloadProgress.dispose();
     super.dispose();
+  }
+
+  /// Boundary messages are only kept in memory for the codes in
+  /// [LocalizationParams.code], which Home sets to the current boundary
+  /// selection. Records downloaded for any other boundary would show their
+  /// raw code, so add the records' codes (keeping the existing ones) and
+  /// reload the messages from SQL, where boundary selection stored them.
+  Future<void> _loadBoundaryNames(List<DownsyncModel> records) async {
+    final params = LocalizationParams();
+    final current = params.code ?? const <String>[];
+    final missing = records
+        .map((e) => e.locality)
+        .whereType<String>()
+        .where((code) => code.isNotEmpty && !current.contains(code))
+        .toSet();
+    final locale = AppSharedPreferences().getSelectedLocale;
+    if (missing.isEmpty || locale == null || locale.isEmpty) return;
+
+    params.setCode([...current, ...missing]);
+    await context.read<LocalizationBloc>().refreshFlowBuilderLocalization(locale);
+    if (mounted) setState(() {});
   }
 
   @override
@@ -151,6 +174,7 @@ class BeneficiariesReportState extends LocalizedState<BeneficiariesReportPage> {
                         setState(() {
                           downSyncList = downSyncCriteriaList;
                         });
+                        _loadBoundaryNames(downSyncCriteriaList);
                       },
                       pendingSync: () => showDownloadDialog(
                         context,
