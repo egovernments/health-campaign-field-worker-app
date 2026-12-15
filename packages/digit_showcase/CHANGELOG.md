@@ -1,6 +1,7 @@
 ## 1.0.4
 
 * Tooltips choose whether to sit above or below the target using their real rendered height, including the Skip/Next buttons, instead of a fixed 120 px guess
+* Tooltips with a short message are placed using the width they are drawn at (at least 210, for the Skip/Next buttons), so one beside a card at the screen edge no longer runs off the screen
 
 ## 1.0.3+1
 

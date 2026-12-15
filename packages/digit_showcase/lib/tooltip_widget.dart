@@ -8,6 +8,9 @@ import 'measure_size.dart';
 
 const _kDefaultPaddingFromParent = 14.0;
 
+/// Narrowest the default tooltip is drawn: room for the Skip and Next buttons.
+const _kMinTooltipWidth = 210.0;
+
 class ToolTipWidget extends StatefulWidget {
   final VoidCallback? onSkip;
   final VoidCallback? onNext;
@@ -168,6 +171,10 @@ class _ToolTipWidgetState extends State<ToolTipWidget>
     } else {
       tooltipWidth = maxTextWidth + tooltipTextPadding;
     }
+    // The box is drawn at least this wide, so place it with that width too.
+    // Otherwise a short message (e.g. "Share Data") is placed as a narrow box
+    // beside a right-hand card and the real box runs off the screen.
+    tooltipWidth = max(tooltipWidth, _kMinTooltipWidth);
   }
 
   double? _getLeft() {
@@ -417,7 +424,7 @@ class _ToolTipWidgetState extends State<ToolTipWidget>
                           child: GestureDetector(
                             onTap: widget.onTooltipTap,
                             child: Container(
-                              width: max(tooltipWidth, 210),
+                              width: tooltipWidth,
                               padding: widget.tooltipPadding,
                               color: widget.tooltipBackgroundColor,
                               child: Column(
