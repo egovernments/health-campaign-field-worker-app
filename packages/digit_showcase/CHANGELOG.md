@@ -1,3 +1,7 @@
+## 1.0.4
+
+* Tooltips choose whether to sit above or below the target using their real rendered height, including the Skip/Next buttons, instead of a fixed 120 px guess
+
 ## 1.0.3+1
 
 * Bumped package versions and refreshed CHANGELOG against pub.dev

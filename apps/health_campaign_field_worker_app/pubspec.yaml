@@ -54,7 +54,7 @@ dependencies:
   package_info_plus: ^8.0.0
   expandable: ^5.0.1
   flutter_svg: ^2.0.10+1
-  digit_showcase: ^1.0.2+1
+  digit_showcase: ^1.0.4
   qr_flutter: ^4.1.0
   disk_space_update: ^0.0.2
   sync_service: ^1.0.6
@@ -80,10 +80,10 @@ dependencies:
   screen_protector: ^1.4.1
   lottie: ^3.1.0
   digit_crud_bloc: ^0.1.2
-  digit_data_converter: ^0.0.4
+  digit_data_converter: ^0.0.6
   digit_forms_engine: ^0.1.4
   digit_formula_parser: ^1.2.0
-  digit_flow_builder: ^0.2.4
+  digit_flow_builder: ^0.2.5
   jailbreak_root_detection: ^1.1.6
   timezone: any
 
