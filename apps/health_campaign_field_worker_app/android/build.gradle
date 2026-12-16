@@ -13,6 +13,21 @@ subprojects {
     project.evaluationDependsOn(':app')
 }
 
+// posthog_flutter 5.0.0 depends on 'com.posthog:posthog-android:3.+', which
+// resolves to newer releases built with Kotlin 2.x that this project
+// (Kotlin 1.8.22) cannot build. Pin the release that matches the plugin.
+subprojects {
+    project.configurations.all {
+        resolutionStrategy.eachDependency { details ->
+            if (details.requested.group == 'com.posthog' &&
+                details.requested.name == 'posthog-android') {
+                details.useVersion '3.14.1'
+                details.because 'Kotlin 1.8 compatibility for posthog_flutter 5.0.0'
+            }
+        }
+    }
+}
+
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }

@@ -60,6 +60,8 @@ Future<FaceVerificationResult> showFaceVerificationDialog(
   final result = await Navigator.of(context).push<FaceVerificationResult>(
     MaterialPageRoute(
       fullscreenDialog: true,
+      // Named so telemetry can track this screen.
+      settings: const RouteSettings(name: _FaceVerificationScreen.routeName),
       builder: (_) => MultiBlocProvider(
         providers: [
           BlocProvider(
@@ -107,6 +109,7 @@ Future<FaceVerificationResult> showFaceVerificationDialog(
 }
 
 class _FaceVerificationScreen extends StatefulWidget {
+  static const routeName = 'FaceVerificationRoute';
   final FaceModelService faceModelService;
   final String individualId;
 

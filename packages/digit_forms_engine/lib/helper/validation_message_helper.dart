@@ -52,6 +52,16 @@ Map<String, String Function(Object)> buildValidationMessages(
       case 'notEqualTo':
         messages['notEqualTo'] = (_) => finalMessage;
         break;
+      case 'notIn':
+        messages['notIn'] = (_) => finalMessage;
+        break;
+      // Date before/after another date field (validator_helper.dart).
+      case 'startDate':
+        messages['startDate'] = (_) => finalMessage;
+        break;
+      case 'endDate':
+        messages['endDate'] = (_) => finalMessage;
+        break;
       case 'scanLimit':
         messages['scanLimit'] = (_) => translated;
         break;

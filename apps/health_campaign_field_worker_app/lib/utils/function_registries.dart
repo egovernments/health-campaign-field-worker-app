@@ -25,6 +25,177 @@ class FunctionRegistries {
     _registerFacilityFunctions();
     _registerStockFunctions();
     _registerViewTransactionFunctions();
+    _registerDeliveryAgeFunctions();
+    _registerLocationFunctions();
+    _registerCountFunctions();
+  }
+
+  /// `{{fn:countWhere(contextData, 'aefiType', 'SERIOUS')}}` counts the
+  /// items in a list whose entity has an `additionalFields` entry with the
+  /// given key and value. Used by the AEFI overview for its serious and
+  /// minor counts; `fn:length` gives the total.
+  ///
+  /// Each item can be an EntityModel, a map, or a wrapper item
+  /// (`{'HFReferralModel': entity, ...}`); every entity in a wrapper item is
+  /// checked. Returns 0 for anything that isn't a list.
+  void _registerCountFunctions() {
+    FunctionRegistry.register('countWhere', (args, stateData) {
+      final items = args.isNotEmpty ? args[0] : null;
+      if (items is! List) return 0;
+      final key = args.length > 1 ? args[1]?.toString() : null;
+      final expected = args.length > 2 ? args[2]?.toString() : null;
+      if (key == null || key.isEmpty) return 0;
+
+      bool matches(dynamic entity) {
+        Map<String, dynamic>? map;
+        if (entity is EntityModel) {
+          map = entity.toMap();
+        } else if (entity is Map) {
+          map = Map<String, dynamic>.from(entity);
+        }
+        final fields = (map?['additionalFields'] as Map?)?['fields'];
+        if (fields is! List) return false;
+        return fields.any((f) =>
+            f is Map &&
+            f['key']?.toString() == key &&
+            f['value']?.toString() == expected);
+      }
+
+      return items.where((item) {
+        if (item is EntityModel) return matches(item);
+        if (item is Map) {
+          if (item.containsKey('additionalFields')) return matches(item);
+          return item.values.whereType<EntityModel>().any(matches);
+        }
+        return false;
+      }).length;
+    });
+  }
+
+  /// `{{fn:joinLatLng(lat, lng, accuracy)}}` builds the "lat,lng,accuracy"
+  /// string a latLng field stores, so a form can be prefilled with an
+  /// already captured location (e.g. a transit post's location on Child
+  /// Details). A prefilled latLng field skips the capture popup.
+  ///
+  /// Returns '' when lat/lng are missing, which leaves the field empty so the
+  /// capture popup starts as usual. Not null: an unresolved nav value would
+  /// fall back to the raw template string.
+  void _registerLocationFunctions() {
+    FunctionRegistry.register('joinLatLng', (args, stateData) {
+      final lat = args.isNotEmpty ? args[0] : null;
+      final lng = args.length > 1 ? args[1] : null;
+      final accuracy = args.length > 2 ? args[2] : null;
+      if (lat == null || lng == null) return '';
+      return accuracy == null ? '$lat,$lng' : '$lat,$lng,$accuracy';
+    });
+  }
+
+  /// Exposes the campaign's eligible age window, in months, to configs.
+  ///
+  /// `{{fn:getDeliveryAgeLimit('min')}}` / `'max'` scan the active cycle's
+  /// `deliveries[].doseCriteria[].condition` expressions — the same source
+  /// the age-band dropdown derives its bands from — and return the lowest
+  /// and highest bound across all of them. Used to drive a DOB picker's
+  /// minAge / maxAge validations so the pickable range follows the campaign
+  /// config instead of a hardcoded span.
+  ///
+  /// Returns null when the campaign carries no age-tagged dose criteria, so
+  /// the picker simply applies no constraint rather than rejecting every date.
+  ///
+  /// An optional second argument names a delivery method, e.g.
+  /// `{{fn:getDeliveryAgeLimit('min', 'OUTSIDEHOUSEHOLD')}}`: only that
+  /// method's deliveries are read. AEFI uses it to follow the Outside
+  /// Household delivery's age range, like the transit post child form, while
+  /// its module keeps no active delivery method.
+  void _registerDeliveryAgeFunctions() {
+    FunctionRegistry.register('getDeliveryAgeLimit', (args, stateData) {
+      final wantMax =
+          args.isNotEmpty && args[0]?.toString().toLowerCase() == 'max';
+      final method = args.length > 1 ? args[1]?.toString().trim() : null;
+      final bounds = _deliveryAgeBoundsInMonths(
+        deliveryMethod: (method == null || method.isEmpty) ? null : method,
+      );
+      if (bounds == null) return null;
+      return wantMax ? bounds.$2 : bounds.$1;
+    });
+  }
+
+  /// (min, max) age in months across the active cycle's dose criteria.
+  ///
+  /// Accepts age on either side of the operator (`age >= 0 && age < 12` and
+  /// `0 <= age && age < 12`), strips whitespace, and splits on `&&` or a bare
+  /// `and`, matching the age-band dropdown's parsing of the same strings.
+  /// Strict `>` / `<` are nudged by one so the window stays inclusive.
+  ///
+  /// With [deliveryMethod], only deliveries tagged with that method are read.
+  /// A cycle where no delivery carries a method (configs older than method
+  /// tagging) is read whole, as before.
+  (int, int)? _deliveryAgeBoundsInMonths({String? deliveryMethod}) {
+    final cycles = FlowBuilderSingleton().projectType?.cycles;
+    if (cycles == null || cycles.isEmpty) return null;
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final activeCycle = cycles.firstWhere(
+      (c) => (c.startDate ?? 0) < now && (c.endDate ?? 0) > now,
+      orElse: () => cycles.first,
+    );
+
+    var deliveries = activeCycle.deliveries ?? <ProjectCycleDelivery>[];
+    if (deliveryMethod != null &&
+        deliveries.any((d) => d.deliveryMethod != null)) {
+      deliveries =
+          deliveries.where((d) => d.deliveryMethod == deliveryMethod).toList();
+    }
+
+    final ageRightMin = RegExp(r'age(>=?)(\d+)');
+    final ageRightMax = RegExp(r'age(<=?)(\d+)');
+    final ageLeftMin = RegExp(r'(\d+)(<=?)age');
+    final ageLeftMax = RegExp(r'(\d+)(>=?)age');
+
+    int? lowest;
+    int? highest;
+
+    for (final delivery in deliveries) {
+      for (final dc in delivery.doseCriteria ?? []) {
+        final raw = (dc.condition ?? '') as String;
+        if (raw.isEmpty) continue;
+        final normalized = raw.replaceAll(RegExp(r'\s+'), '');
+        final parts = normalized.split(RegExp(r'&&|and', caseSensitive: false));
+
+        for (final part in parts) {
+          final rMin = ageRightMin.firstMatch(part);
+          if (rMin != null) {
+            final n = int.tryParse(rMin.group(2)!) ?? 0;
+            final min = rMin.group(1) == '>' ? n + 1 : n;
+            lowest = lowest == null || min < lowest ? min : lowest;
+            continue;
+          }
+          final rMax = ageRightMax.firstMatch(part);
+          if (rMax != null) {
+            final n = int.tryParse(rMax.group(2)!) ?? 0;
+            final max = rMax.group(1) == '<' ? n - 1 : n;
+            highest = highest == null || max > highest ? max : highest;
+            continue;
+          }
+          final lMin = ageLeftMin.firstMatch(part);
+          if (lMin != null) {
+            final n = int.tryParse(lMin.group(1)!) ?? 0;
+            final min = lMin.group(2) == '<' ? n + 1 : n;
+            lowest = lowest == null || min < lowest ? min : lowest;
+            continue;
+          }
+          final lMax = ageLeftMax.firstMatch(part);
+          if (lMax != null) {
+            final n = int.tryParse(lMax.group(1)!) ?? 0;
+            final max = lMax.group(2) == '>' ? n - 1 : n;
+            highest = highest == null || max > highest ? max : highest;
+          }
+        }
+      }
+    }
+
+    if (lowest == null || highest == null || highest < lowest) return null;
+    return (lowest, highest);
   }
 
   void _registerGenerateFunctions() {
@@ -601,7 +772,8 @@ class FunctionRegistries {
       return names.join(', ');
     });
 
-    FunctionRegistry.register('getInsufficientStockRequired', (args, stateData) {
+    FunctionRegistry.register('getInsufficientStockRequired',
+        (args, stateData) {
       final products = insufficientStockProducts();
       if (products.isEmpty) return '';
       return formatQty(sumField('required'));
@@ -666,8 +838,7 @@ class FunctionRegistries {
         return null;
       }
 
-      String? blankToNull(String? v) =>
-          (v == null || v.isEmpty) ? null : v;
+      String? blankToNull(String? v) => (v == null || v.isEmpty) ? null : v;
 
       final payload = <String, dynamic>{
         // Identity fields stay as required strings — these are always set on
@@ -726,8 +897,7 @@ class FunctionRegistries {
       if (mappedCodes.isEmpty) return false;
 
       final withinScope = mappedCodes.any((code) =>
-          scannedBoundary == code ||
-          scannedBoundary.startsWith('${code}_'));
+          scannedBoundary == code || scannedBoundary.startsWith('${code}_'));
       return !withinScope;
     });
   }

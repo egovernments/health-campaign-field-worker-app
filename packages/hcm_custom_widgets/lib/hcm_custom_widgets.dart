@@ -7,6 +7,8 @@ export 'src/h_f_referral/project_cycles.dart';
 export 'src/host.dart';
 export 'src/inventory/custom_facility_widgets.dart';
 export 'src/inventory/custom_product_selection_card.dart';
+export 'src/local_data_dropdown/local_data_dropdown.dart';
+export 'src/polio_group_vaccination/age_band_dropdown.dart';
 export 'src/progress/beneficiary_progress.dart';
 export 'src/progress/progress_indicator.dart';
 export 'src/registration.dart';

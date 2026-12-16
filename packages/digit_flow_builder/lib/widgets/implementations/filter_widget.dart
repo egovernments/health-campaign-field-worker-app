@@ -4,6 +4,7 @@ import 'package:digit_ui_components/widgets/molecules/show_pop_up.dart';
 import 'package:flutter/material.dart';
 
 import '../../action_handler/action_config.dart';
+import '../../telemetry/flow_builder_events.dart';
 import '../resolved_flow_widget.dart';
 
 class FilterWidget extends ResolvedFlowWidget {
@@ -22,6 +23,7 @@ class FilterWidget extends ResolvedFlowWidget {
       mainAxisAlignment: MainAxisAlignment.start,
       label: resolved.resolvedLabel ?? (json['label'] ?? ''),
       onPressed: () async {
+        FlowBuilderEvents.widgetTapped(format: format, config: json);
         // trigger configured actions if any
         if (json['onAction'] != null) {
           final actionsList = json['onAction'] is List

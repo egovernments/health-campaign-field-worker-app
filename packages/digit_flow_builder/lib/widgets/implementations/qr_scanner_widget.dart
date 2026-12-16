@@ -2,6 +2,7 @@ import 'package:digit_ui_components/digit_components.dart';
 import 'package:flutter/material.dart';
 
 import '../../action_handler/action_config.dart';
+import '../../telemetry/flow_builder_events.dart';
 import '../../action_handler/action_handler.dart';
 import '../../utils/utils.dart';
 import '../../utils/widget_parsers.dart';
@@ -34,6 +35,7 @@ class QRScannerWidget extends ResolvedFlowWidget {
       label: resolved.resolvedLabel ?? (json['label'] ?? ''),
       isDisabled: resolved.isDisabled,
       onPressed: () async {
+        FlowBuilderEvents.widgetTapped(format: format, config: json);
         if (json['onAction'] != null) {
           final actionsList = List<Map<String, dynamic>>.from(json['onAction']);
 

@@ -5,6 +5,13 @@ class JsonSchemaScannerBuilder extends JsonSchemaBuilder<String> {
   final DateTime? end;
   final bool summaryData;
 
+  /// The field's `analytics` block: reports the scan, rescan and edit-codes
+  /// taps (see [FormsEngineEvents]). Null = not tracked.
+  final Map<String, dynamic>? analytics;
+
+  /// The page this field is on, for the tap's default name.
+  final String? analyticsPage;
+
   const JsonSchemaScannerBuilder({
     required super.formControlName,
     required super.form,
@@ -16,7 +23,20 @@ class JsonSchemaScannerBuilder extends JsonSchemaBuilder<String> {
     this.end,
     super.validations,
     this.summaryData = false,
+    this.analytics,
+    this.analyticsPage,
   });
+
+  /// Reports a tap on one of this field's buttons when its `analytics`
+  /// block tracks it.
+  void _reportTap(String button) {
+    FormsEngineEvents.fieldButtonTapped(
+      analytics: analytics,
+      field: formControlName,
+      page: analyticsPage,
+      button: button,
+    );
+  }
 
   /// Converts ValidationRule list to ScannerValidation list
   List<ScannerValidation>? _toScannerValidations() {
@@ -353,6 +373,7 @@ class JsonSchemaScannerBuilder extends JsonSchemaBuilder<String> {
                     DigitButton(
                       label: '',
                       onPressed: () {
+                        _reportTap(FormsEngineEvents.rescan);
                         // Pass form value directly to scanner page via route param
                         // Scanner page will parse and dispatch to bloc in initState
                         final provider = ScannerComparisonProvider.of(context);
@@ -411,6 +432,7 @@ class JsonSchemaScannerBuilder extends JsonSchemaBuilder<String> {
                         DigitButton(
                           label: '',
                           onPressed: () {
+                            _reportTap(FormsEngineEvents.editCodes);
                             // Clear scanner state before navigating to edit QR codes
                             context.read<DigitScannerBloc>().add(
                                   DigitScannerEvent.handleScanner(
@@ -451,6 +473,7 @@ class JsonSchemaScannerBuilder extends JsonSchemaBuilder<String> {
                     size: DigitButtonSize.large,
                     label: label ?? 'scanner',
                     onPressed: () async {
+                      _reportTap(FormsEngineEvents.scan);
                       context.read<DigitScannerBloc>().add(
                             DigitScannerEvent.handleScanner(
                               scannerId: formControlName,

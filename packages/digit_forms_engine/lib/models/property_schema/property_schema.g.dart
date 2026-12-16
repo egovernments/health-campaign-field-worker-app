@@ -74,6 +74,8 @@ _$PropertySchemaImpl _$$PropertySchemaImplFromJson(Map<String, dynamic> json) =>
       descriptionPlaceHolders:
           _labelPlaceHoldersOrNull(json['descriptionPlaceHolders']),
       showLabelOutsideCard: json['showLabelOutsideCard'] as bool?,
+      popupTimer: _popupTimerOrNull(json['popupTimer']),
+      analytics: json['analytics'] as Map<String, dynamic>?,
     );
 
 Map<String, dynamic> _$$PropertySchemaImplToJson(
@@ -143,6 +145,8 @@ Map<String, dynamic> _$$PropertySchemaImplToJson(
   writeNotNull('descriptionPlaceHolders',
       instance.descriptionPlaceHolders?.map((e) => e.toJson()).toList());
   writeNotNull('showLabelOutsideCard', instance.showLabelOutsideCard);
+  writeNotNull('popupTimer', instance.popupTimer?.toJson());
+  writeNotNull('analytics', instance.analytics);
   return val;
 }
 
@@ -162,6 +166,7 @@ const _$PropertySchemaFormatEnumMap = {
   PropertySchemaFormat.select: 'select',
   PropertySchemaFormat.numeric: 'numeric',
   PropertySchemaFormat.dropdown: 'dropdown',
+  PropertySchemaFormat.multiSelectDropdown: 'multiSelectDropdown',
   PropertySchemaFormat.checkbox: 'checkbox',
   PropertySchemaFormat.radio: 'radio',
   PropertySchemaFormat.dob: 'dob',
@@ -309,6 +314,20 @@ Map<String, dynamic> _$$ShowAlertPopUpImplToJson(
       'primaryActionLabel': instance.primaryActionLabel,
       'secondaryActionLabel': instance.secondaryActionLabel,
       'conditions': instance.conditions,
+    };
+
+_$PopupTimerImpl _$$PopupTimerImplFromJson(Map<String, dynamic> json) =>
+    _$PopupTimerImpl(
+      enabled: _boolOrNull(json['enabled']),
+      minutes: _timerPartOrNull(json['minutes']),
+      seconds: _timerPartOrNull(json['seconds']),
+    );
+
+Map<String, dynamic> _$$PopupTimerImplToJson(_$PopupTimerImpl instance) =>
+    <String, dynamic>{
+      'enabled': instance.enabled,
+      'minutes': instance.minutes,
+      'seconds': instance.seconds,
     };
 
 _$ShowSecondaryAlertPopUpImpl _$$ShowSecondaryAlertPopUpImplFromJson(

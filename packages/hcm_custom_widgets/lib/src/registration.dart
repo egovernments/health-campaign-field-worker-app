@@ -5,6 +5,8 @@ import 'h_f_referral/evaluation_facility.dart';
 import 'h_f_referral/project_cycles.dart';
 import 'inventory/custom_facility_widgets.dart';
 import 'inventory/custom_product_selection_card.dart';
+import 'local_data_dropdown/local_data_dropdown.dart';
+import 'polio_group_vaccination/age_band_dropdown.dart';
 import 'resource_card/custom_resource_card.dart';
 import 'stock_reconciliation/stock_reconciliation_card.dart';
 
@@ -77,11 +79,49 @@ void registerHcmCustomComponents() {
     },
   );
 
+  // AEFI form dropdowns whose options come from the local database; the
+  // data source is configured on each field (conditions.localDataSource).
+  for (final fieldName in const ['aefiLocationName', 'aefiVaccine']) {
+    CustomComponentRegistry().registerBuilder(
+      fieldName,
+      (context, stateAccessor) {
+        return LocalDataDropdown(
+          schemaName: 'AEFI_CREATE',
+          formControlName: fieldName,
+        );
+      },
+    );
+  }
+  // Site picker of Manage Stock's "Record AEFI Forms and Kits" form.
+  CustomComponentRegistry().registerBuilder(
+    'aefiStockLocationName',
+    (context, stateAccessor) {
+      return const LocalDataDropdown(
+        schemaName: 'aefiFormsAndKits',
+        formControlName: 'aefiStockLocationName',
+      );
+    },
+  );
+
   CustomComponentRegistry().registerBuilder(
     'referralCycle',
     (context, stateAccessor) {
       // Build your component with access to all this data
       return const CycleDropDown();
+    },
+  );
+  // Polio group-vaccination age band: options derived from the active
+  // cycle's delivery doseCriteria.condition (e.g. `age >= 0 && age < 12`
+  // -> "0-11 months"). schemaName is the current form's schemaKey, set by
+  // screen_builder, so ADD_TRANSIT_CHILD and ADD_CLF_CHILD share this one
+  // registration.
+  CustomComponentRegistry().registerBuilder(
+    'ageBand',
+    (context, stateAccessor) {
+      return AgeBandDropDown(
+        schemaName: stateAccessor.currentPageName,
+        formControlName: 'ageBand',
+      );
     },
   );
   CustomComponentRegistry().registerBuilder(

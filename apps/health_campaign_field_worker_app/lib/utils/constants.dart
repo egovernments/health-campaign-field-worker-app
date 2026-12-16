@@ -53,6 +53,8 @@ import '../data/local_store/no_sql/schema/row_versions.dart';
 import '../data/local_store/no_sql/schema/service_registry.dart';
 import '../data/repositories/remote/downsync.dart';
 import 'package:hcm_sync/hcm_sync.dart';
+
+import '../data/outside_household_site_sync_registry.dart';
 import '../firebase_options.dart';
 import 'environment_config.dart';
 import 'utils.dart';
@@ -120,8 +122,11 @@ class Constants {
     'hcm-beneficiary',
     'hcm-peer-to-peer',
     'hcm-transit-post',
+    'hcm-aefi',
+    'hcm-stock',
     'hcm-attendance',
-    'hcm-dashboard'
+    'hcm-dashboard',
+    missedPlaceLocalizationModule
   ];
 
   // Modules to load when inside packages
@@ -132,6 +137,8 @@ class Constants {
     'hcm-beneficiary',
     'hcm-peer-to-peer',
     'hcm-transit-post',
+    'hcm-aefi',
+    'hcm-stock',
     'hcm-attendance',
     'hcm-dashboard'
   ];
@@ -145,9 +152,17 @@ class Constants {
     'hcm-scanner',
     'hcm-peer-to-peer',
     'hcm-transit-post',
+    'hcm-aefi',
+    'hcm-stock',
     'hcm-attendance',
-    'hcm-dashboard'
+    'hcm-dashboard',
+    missedPlaceLocalizationModule
   ];
+
+  /// MISSED_PLACE_* strings: adding a missed place on boundary selection, its
+  /// create form, and the download error on project selection.
+  static const String missedPlaceLocalizationModule =
+      'hcm-missedplace';
   static const String surveyFormPreviewDateFormat = 'dd MMMM yyyy';
   static const String defaultDateFormat = 'dd/MM/yyyy';
   static const String defaultDateTimeFormat = 'dd/MM/yyyy hh:mm a';
@@ -401,7 +416,7 @@ class Constants {
         .firstWhereOrNull((element) => element.service == service)
         ?.actions
         .firstWhereOrNull((element) =>
-    element.entityName == entityName && element.action == action)
+            element.entityName == entityName && element.action == action)
         ?.path;
 
     return actionResult ?? '';
@@ -430,8 +445,14 @@ class Constants {
       entityMapper: SyncServiceMapper(tenantId: envConfig.variables.tenantId),
     );
     SyncServiceSingleton().setRegistries(SyncServiceRegistry());
-    SyncServiceSingleton().registries?.registerSyncRegistries(
-        {DataModelType.complaints: (remote) => CustomSyncRegistry(remote)});
+    SyncServiceSingleton().registries?.registerSyncRegistries({
+      DataModelType.complaints: (remote) => CustomSyncRegistry(remote),
+      // Outside-household sites: facilities + links created on the phone.
+      DataModelType.facility: (remote) =>
+          OutsideHouseholdSiteSyncRegistry(remote),
+      DataModelType.projectFacility: (remote) =>
+          OutsideHouseholdSiteSyncRegistry(remote),
+    });
   }
 }
 

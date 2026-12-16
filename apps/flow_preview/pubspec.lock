@@ -367,35 +367,35 @@ packages:
       path: "../../packages/digit_crud_bloc"
       relative: true
     source: path
-    version: "0.1.1"
+    version: "0.1.2"
   digit_data_converter:
     dependency: "direct overridden"
     description:
       path: "../../packages/digit_data_converter"
       relative: true
     source: path
-    version: "0.0.4"
+    version: "0.0.5"
   digit_data_model:
     dependency: "direct main"
     description:
       path: "../../packages/digit_data_model"
       relative: true
     source: path
-    version: "1.5.1"
+    version: "1.5.2"
   digit_flow_builder:
     dependency: "direct main"
     description:
       path: "../../packages/digit_flow_builder"
       relative: true
     source: path
-    version: "0.2.1"
+    version: "0.2.4"
   digit_forms_engine:
     dependency: "direct main"
     description:
       path: "../../packages/digit_forms_engine"
       relative: true
     source: path
-    version: "0.1.2"
+    version: "0.1.4"
   digit_formula_parser:
     dependency: "direct main"
     description:
@@ -409,7 +409,7 @@ packages:
       path: "../../packages/digit_scanner"
       relative: true
     source: path
-    version: "1.1.0"
+    version: "1.1.1"
   digit_ui_components:
     dependency: "direct main"
     description:
@@ -1536,7 +1536,7 @@ packages:
       path: "../../packages/survey_form"
       relative: true
     source: path
-    version: "1.0.5"
+    version: "1.0.6"
   sync_service:
     dependency: "direct main"
     description:
@@ -1582,7 +1582,7 @@ packages:
       path: "../../packages/transit_post"
       relative: true
     source: path
-    version: "1.0.2"
+    version: "1.0.3"
   type_plus:
     dependency: transitive
     description:

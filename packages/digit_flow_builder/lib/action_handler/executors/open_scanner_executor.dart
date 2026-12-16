@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:digit_scanner/blocs/scanner.dart';
 import 'package:digit_scanner/pages/qr_scanner.dart';
+import 'package:digit_scanner/router/digit_scanner_router.gm.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -89,7 +90,10 @@ class OpenScannerExecutor extends ActionExecutor {
             isGS1code: isGS1code,
             singleValue: singleValue,
           ),
-          settings: const RouteSettings(name: '/qr-scanner'),
+          // settings: const RouteSettings(name: '/qr-scanner'),
+          // Same name as when the scanner is opened through the router, so
+          // telemetry reports one name for it.
+          settings: const RouteSettings(name: DigitScannerRoute.name),
         ),
       );
 

@@ -14,6 +14,7 @@ import '../../data/local_store/no_sql/schema/service_registry.dart';
 import '../../data/repositories/remote/mdms.dart';
 import '../../models/entities/mdms_master_enums.dart';
 import '../../models/entities/mdms_module_enums.dart';
+import '../../telemetry/telemetry_setup.dart';
 import '../../utils/environment_config.dart';
 import '../../widgets/network_manager_provider_wrapper.dart';
 
@@ -26,13 +27,25 @@ class AppInitializationBloc
   final MdmsRepository mdmsRepository;
   final DashboardRemoteRepository dashboardRemoteRepository;
   final Isar isar;
+  final TelemetrySetup telemetrySetup;
 
   AppInitializationBloc({
     required this.mdmsRepository,
     required this.dashboardRemoteRepository,
     required this.isar,
+    required this.telemetrySetup,
   }) : super(const AppUninitialized()) {
     on(_onAppInitializeSetup);
+  }
+
+  @override
+  void onChange(Change<AppInitializationState> change) {
+    super.onChange(change);
+    // Turn telemetry on or off from the freshly loaded app config.
+    final next = change.nextState;
+    if (next is AppInitialized) {
+      telemetrySetup.onConfigLoaded(next.appConfiguration);
+    }
   }
 
   //App Initialization event to setup the app config and init data

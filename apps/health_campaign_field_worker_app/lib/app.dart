@@ -4,6 +4,7 @@ import 'package:digit_data_model/models/entities/user_action.dart';
 import 'package:digit_data_model/models/entities/attendance_log.dart';
 import 'package:digit_data_model/models/entities/attendance_register.dart';
 import 'package:digit_data_model/models/entities/face_auth_event.dart';
+import 'package:digit_data_model/models/entities/hf_referral.dart';
 import 'package:digit_dss/digit_dss.dart';
 import 'package:digit_flow_builder/action_handler/action_handler.dart';
 import 'package:digit_scanner/blocs/scanner.dart';
@@ -42,6 +43,7 @@ import 'executors/load_unique_id_pool_executor.dart';
 import 'models/downsync/downsync.dart';
 import 'router/app_navigator_observer.dart';
 import 'router/app_router.dart';
+import 'telemetry/telemetry_setup.dart';
 import 'utils/environment_config.dart';
 import 'utils/localization_delegates.dart';
 import 'utils/utils.dart';
@@ -52,6 +54,7 @@ class MainApplication extends StatefulWidget {
   final AppRouter appRouter;
   final Isar isar;
   final LocalSqlDataStore sql;
+  final TelemetrySetup telemetrySetup;
 
   const MainApplication({
     super.key,
@@ -59,6 +62,7 @@ class MainApplication extends StatefulWidget {
     required this.client,
     required this.appRouter,
     required this.sql,
+    required this.telemetrySetup,
   });
 
   @override
@@ -124,6 +128,7 @@ class MainApplicationState extends State<MainApplication>
           BlocProvider(
             create: (context) => AppInitializationBloc(
               isar: widget.isar,
+              telemetrySetup: widget.telemetrySetup,
               mdmsRepository: MdmsRepository(widget.client),
               dashboardRemoteRepository:
                   DashboardRemoteRepository(widget.client),
@@ -381,6 +386,15 @@ class MainApplicationState extends State<MainApplication>
                                   ctx.read<UserActionLocalRepository>(),
                               userActionRemoteRepository:
                                   ctx.read<UserActionRemoteRepository>(),
+                              userLocationRemoteRepository: (() {
+                                try {
+                                  return ctx.read<
+                                      RemoteRepository<UserActionModel,
+                                          UserActionSearchModel>>();
+                                } catch (_) {
+                                  return null;
+                                }
+                              }()),
                               faceAuthEventRemoteRepository: (() {
                                 try {
                                   return ctx.read<
@@ -395,6 +409,24 @@ class MainApplicationState extends State<MainApplication>
                                   return ctx.read<
                                       LocalRepository<FaceAuthEventModel,
                                           FaceAuthEventSearchModel>>();
+                                } catch (_) {
+                                  return null;
+                                }
+                              }()),
+                              hfReferralRemoteRepository: (() {
+                                try {
+                                  return ctx.read<
+                                      RemoteRepository<HFReferralModel,
+                                          HFReferralSearchModel>>();
+                                } catch (_) {
+                                  return null;
+                                }
+                              }()),
+                              hfReferralLocalRepository: (() {
+                                try {
+                                  return ctx.read<
+                                      LocalRepository<HFReferralModel,
+                                          HFReferralSearchModel>>();
                                 } catch (_) {
                                   return null;
                                 }
@@ -527,8 +559,11 @@ class MainApplicationState extends State<MainApplication>
                                 scaffoldMessengerKey: scaffoldMessengerKey,
                                 routerDelegate: AutoRouterDelegate.declarative(
                                   widget.appRouter,
-                                  navigatorObservers: () =>
-                                      [AppRouterObserver()],
+                                  // Nested routers inherit these observers.
+                                  navigatorObservers: () => [
+                                    AppRouterObserver(),
+                                    widget.telemetrySetup.routeObserver(),
+                                  ],
                                   routes: (handler) => authState.maybeWhen(
                                     orElse: () => [
                                       const UnauthenticatedRouteWrapper(),

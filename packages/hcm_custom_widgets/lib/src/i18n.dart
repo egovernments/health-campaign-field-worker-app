@@ -14,6 +14,7 @@ class Common {
   String get coreCommonAddResource => 'CORE_COMMON_ADD_RESOURCE';
   String get coreCommonDeleteResourceConfirmation =>
       'CORE_COMMON_DELETE_RESOURCE_CONFIRMATION';
+  String get noOptionsAvailable => 'NO_OPTIONS_AVAILABLE';
 }
 
 class StockReconciliationMetrics {

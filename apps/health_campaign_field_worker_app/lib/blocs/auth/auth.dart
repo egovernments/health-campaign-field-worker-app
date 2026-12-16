@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:digit_data_model/data_model.dart';
 import 'package:digit_data_model/models/entities/user_action.dart';
 import 'package:digit_ui_components/utils/app_logger.dart';
@@ -44,6 +45,30 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on(_onDeviceSwitchUserAction);
     on(_onReset);
     on(_onAllow);
+  }
+
+  /// User UUID that telemetry is tied to, or null when logged out.
+  String? _telemetryUserId;
+
+  /// Keeps telemetry tied to the logged-in worker. Every way in (login,
+  /// auto-login, device switch) ends in [AuthAuthenticatedState], and every
+  /// way out (logout, reset) ends in [AuthUnauthenticatedState].
+  @override
+  void onChange(Change<AuthState> change) {
+    super.onChange(change);
+    final next = change.nextState;
+    if (next is AuthAuthenticatedState) {
+      final userId = next.userModel.uuid;
+      if (userId != _telemetryUserId) {
+        _telemetryUserId = userId;
+        DigitTelemetry.instance.identify(userId, properties: {
+          'roles': next.userModel.roles.map((role) => role.code).join(', '),
+        });
+      }
+    } else if (next is AuthUnauthenticatedState && _telemetryUserId != null) {
+      _telemetryUserId = null;
+      DigitTelemetry.instance.reset();
+    }
   }
 
   //_onAutoLogin event handles auto-login of the user when the user is already logged in and token is not expired, AuthenticatedWrapper is returned in UI

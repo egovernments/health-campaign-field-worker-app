@@ -14,6 +14,8 @@ class EntityGrouper {
   Map<String, List<dynamic>> groupEntitiesByType(List<EntityModel> entities) {
     final map = <String, List<dynamic>>{};
     for (final entity in entities) {
+      // `is`-based name: runtimeType.toString() is minified in obfuscated
+      // release builds, which made `config['rootEntity']` lookups miss.
       final typeName = getEntityTypeName(entity);
       map.putIfAbsent(typeName, () => []).add(entity);
     }

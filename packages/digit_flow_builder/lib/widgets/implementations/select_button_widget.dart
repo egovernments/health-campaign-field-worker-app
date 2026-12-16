@@ -10,6 +10,7 @@ import 'package:digit_ui_components/widgets/molecules/show_pop_up.dart';
 import 'package:flutter/material.dart';
 
 import '../../action_handler/action_config.dart';
+import '../../telemetry/flow_builder_events.dart';
 import '../../utils/widget_parsers.dart';
 import '../resolved_flow_widget.dart';
 
@@ -70,6 +71,7 @@ class SelectButtonWidget extends ResolvedFlowWidget {
         label: resolved.resolvedLabel ?? '',
         isDisabled: resolved.isDisabled,
         onPressed: () async {
+          FlowBuilderEvents.widgetTapped(format: format, config: json);
           // Show popup if popupConfig is provided
           if (popupConfig != null) {
             // Execute onOpenAction before showing popup

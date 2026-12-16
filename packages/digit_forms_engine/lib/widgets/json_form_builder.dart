@@ -30,6 +30,13 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
   Widget build(BuildContext context) {
     final form = ReactiveForm.of(context) as FormGroup;
 
+    // A hidden custom component that is still part of the form
+    // (includeInForm: true) is built off screen, so a component that fills
+    // its own value while building (e.g. the resource card) still sets it.
+    if (_isOffstageCustomField(widget.schema)) {
+      return Offstage(child: ExcludeFocus(child: _buildByType(form)));
+    }
+
     // Handle conditional display logic
     if (_shouldHideField(form, widget.schema, widget.formControlName)) {
       return const SizedBox.shrink();
@@ -324,6 +331,11 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
     });
   }
 
+  bool _isOffstageCustomField(PropertySchema schema) =>
+      schema.hidden == true &&
+      schema.includeInForm == true &&
+      schema.format == PropertySchemaFormat.custom;
+
   /// Conditionally hide based on display behavior
   bool _shouldHideField(
       FormGroup form, PropertySchema schema, String formName) {
@@ -386,6 +398,46 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
     return v;
   }
 
+  static final _dateBoundRef = RegExp(r'^\{\{\s*([A-Za-z0-9_]+)\s*\}\}$');
+
+  /// Earliest/latest date of a date field, from its `startDate`/`endDate`
+  /// validation. Besides a fixed epoch-ms number (unchanged behaviour), the
+  /// value can be `{{today}}` or `{{otherField}}` — another date field on
+  /// the same page, e.g. onset can't be before the vaccination date.
+  DateTime? _dateBound(String type, FormGroup form) {
+    final fixed = _safeTimestamp(type);
+    if (fixed != null) return DateTime.fromMillisecondsSinceEpoch(fixed);
+
+    final ref = _dateBoundField(type);
+    if (ref == null) return null;
+    if (ref == 'today') return DateTime.now();
+    if (!form.contains(ref)) return null;
+    return parseDateValue(form.control(ref).value);
+  }
+
+  /// The `{{name}}` in a date field's startDate/endDate validation, or null.
+  String? _dateBoundField(String type) {
+    final v = widget.schema.validations
+        ?.firstWhereOrNull((item) => item.type == type)
+        ?.value;
+    if (v is! String) return null;
+    return _dateBoundRef.firstMatch(v.trim())?.group(1);
+  }
+
+  /// Rebuilds [build] when a field that a date bound refers to changes, so
+  /// the picker's range follows it.
+  Widget _withDateBoundListener(FormGroup form, Widget Function() build) {
+    final refs = [_dateBoundField('startDate'), _dateBoundField('endDate')]
+        .whereType<String>()
+        .where((r) => r != 'today' && form.contains(r))
+        .toList();
+    if (refs.isEmpty) return build();
+    return ReactiveValueListenableBuilder<dynamic>(
+      formControlName: refs.first,
+      builder: (context, control, child) => build(),
+    );
+  }
+
   /// Handle `string` type formats
   Widget _buildStringType(FormGroup form) {
     final format = widget.schema.format;
@@ -433,6 +485,23 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
           readOnly: _isReadOnly,
         );
 
+      // Dedicated multi-select dropdown format. Same builder as `dropdown`,
+      // but multi-select is implied by the format so the config does not need
+      // to also set `isMultiSelect: true`. Values are stored dot-joined.
+      case PropertySchemaFormat.multiSelectDropdown:
+        return JsonSchemaDropdownBuilder(
+          tooltipText: translateIfPresent(widget.schema.tooltip, localizations),
+          isRequired: hasRequiredValidation(widget.schema.validations),
+          label: _resolveLabel(widget.schema.label),
+          form: form,
+          formControlName: widget.formControlName,
+          enums: widget.schema.enums ?? [],
+          validations: widget.schema.validations,
+          helpText: translateIfPresent(widget.schema.helpText, localizations),
+          isMultiselect: true,
+          readOnly: _isReadOnly,
+        );
+
       case PropertySchemaFormat.mobileNumber:
         return JsonSchemaStringBuilder(
           form: form,
@@ -453,6 +522,8 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
       case PropertySchemaFormat.dob:
         return JsonSchemaDOBBuilder(
           label: _resolveLabel(widget.schema.label),
+          innerLabel:
+              translateIfPresent(widget.schema.innerLabel, localizations),
           form: form,
           formControlName: widget.formControlName,
           validations: widget.schema.validations,
@@ -471,27 +542,36 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
           label: _resolveLabel(widget.schema.label),
           validations: widget.schema.validations,
           summaryData: widget.schema.includeInSummary ?? true,
+          analytics: widget.schema.analytics,
+          analyticsPage: widget.pageName,
         );
 
       case PropertySchemaFormat.date:
-        return JsonSchemaDatePickerBuilder(
-          isRequired: hasRequiredValidation(widget.schema.validations),
-          readOnly: _isReadOnly,
-          innerLabel:
-              translateIfPresent(widget.schema.innerLabel, localizations),
-          tooltipText: translateIfPresent(widget.schema.tooltip, localizations),
-          label: _resolveLabel(widget.schema.label),
-          form: form,
-          formControlName: widget.formControlName,
-          start: _safeTimestamp("startDate") != null
-              ? DateTime.fromMillisecondsSinceEpoch(
-                  _safeTimestamp("startDate")!)
-              : null,
-          end: _safeTimestamp("endDate") != null
-              ? DateTime.fromMillisecondsSinceEpoch(_safeTimestamp("endDate")!)
-              : null,
-          validations: widget.schema.validations,
-          helpText: translateIfPresent(widget.schema.helpText, localizations),
+        return _withDateBoundListener(
+          form,
+          () => JsonSchemaDatePickerBuilder(
+            isRequired: hasRequiredValidation(widget.schema.validations),
+            readOnly: _isReadOnly,
+            innerLabel:
+                translateIfPresent(widget.schema.innerLabel, localizations),
+            tooltipText:
+                translateIfPresent(widget.schema.tooltip, localizations),
+            label: _resolveLabel(widget.schema.label),
+            form: form,
+            formControlName: widget.formControlName,
+            // start: _safeTimestamp("startDate") != null
+            //     ? DateTime.fromMillisecondsSinceEpoch(
+            //         _safeTimestamp("startDate")!)
+            //     : null,
+            // end: _safeTimestamp("endDate") != null
+            //     ? DateTime.fromMillisecondsSinceEpoch(_safeTimestamp("endDate")!)
+            //     : null,
+            start: _dateBound("startDate", form),
+            end: _dateBound("endDate", form),
+            validations: widget.schema.validations,
+            helpText:
+                translateIfPresent(widget.schema.helpText, localizations),
+          ),
         );
 
       case PropertySchemaFormat.locality:
@@ -514,6 +594,7 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
           formControlName: widget.formControlName,
           validations: widget.schema.validations,
           tooltipText: translateIfPresent(widget.schema.tooltip, localizations),
+          helpText: translateIfPresent(widget.schema.helpText, localizations),
           label: _resolveLabel(widget.schema.label),
           enums: widget.schema.enums ?? [],
           labelStyle: separateCard
@@ -539,6 +620,10 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
           label: _resolveLabel(widget.schema.label),
           helpText: translateIfPresent(widget.schema.helpText, localizations),
           tooltipText: translateIfPresent(widget.schema.tooltip, localizations),
+          validations: widget.schema.validations,
+          saveEnabledAfter: locationPopupTimer(widget.schema.popupTimer),
+          analytics: widget.schema.analytics,
+          analyticsPage: widget.pageName,
         );
 
       case PropertySchemaFormat.textArea:
@@ -638,22 +723,29 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
         );
 
       case PropertySchemaFormat.date:
-        return JsonSchemaDatePickerBuilder(
-          readOnly: _isReadOnly,
-          isRequired: hasRequiredValidation(widget.schema.validations),
-          label: _resolveLabel(widget.schema.label),
-          form: form,
-          formControlName: widget.formControlName,
-          start: _safeTimestamp("startDate") != null
-              ? DateTime.fromMillisecondsSinceEpoch(
-                  _safeTimestamp("startDate")!)
-              : null,
-          end: _safeTimestamp("endDate") != null
-              ? DateTime.fromMillisecondsSinceEpoch(_safeTimestamp("endDate")!)
-              : null,
-          validations: widget.schema.validations,
-          helpText: translateIfPresent(widget.schema.helpText, localizations),
-          tooltipText: translateIfPresent(widget.schema.tooltip, localizations),
+        return _withDateBoundListener(
+          form,
+          () => JsonSchemaDatePickerBuilder(
+            readOnly: _isReadOnly,
+            isRequired: hasRequiredValidation(widget.schema.validations),
+            label: _resolveLabel(widget.schema.label),
+            form: form,
+            formControlName: widget.formControlName,
+            // start: _safeTimestamp("startDate") != null
+            //     ? DateTime.fromMillisecondsSinceEpoch(
+            //         _safeTimestamp("startDate")!)
+            //     : null,
+            // end: _safeTimestamp("endDate") != null
+            //     ? DateTime.fromMillisecondsSinceEpoch(_safeTimestamp("endDate")!)
+            //     : null,
+            start: _dateBound("startDate", form),
+            end: _dateBound("endDate", form),
+            validations: widget.schema.validations,
+            helpText:
+                translateIfPresent(widget.schema.helpText, localizations),
+            tooltipText:
+                translateIfPresent(widget.schema.tooltip, localizations),
+          ),
         );
 
       case PropertySchemaFormat.numeric:
@@ -708,6 +800,7 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
           formControlName: widget.formControlName,
           validations: widget.schema.validations,
           tooltipText: translateIfPresent(widget.schema.tooltip, localizations),
+          helpText: translateIfPresent(widget.schema.helpText, localizations),
           label: _resolveLabel(widget.schema.label),
           enums: widget.schema.enums ?? [],
           readOnly: widget.schema.readOnly ?? false,
@@ -764,44 +857,117 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
       return !_shouldHideField(form, subSchema, entry.key);
     }).toList();
 
+    // Hidden custom fields kept in the form (includeInForm: true). They are
+    // added after the visible fields and built off screen, so the visible
+    // fields' spacing and dividers stay exactly as before.
+    final offstageEntries = entries.where((entry) {
+      final subSchema = entry.value;
+      if (subSchema.displayOnly == true) return false;
+      return _isOffstageCustomField(subSchema);
+    }).toList();
+
     final bool showDividers = widget.schema.conditions?['showDividers'] == true;
     final dividerColor =
         Theme.of(context).colorTheme.generic.divider;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: visibleEntries.asMap().entries.map((entry) {
-        final index = entry.key;
-        final mapEntry = entry.value;
+    // `dependentCards: "stacked"` on the page: dependent cards are compact
+    // and stacked close together under the question they belong to.
+    final bool stacked =
+        widget.schema.conditions?['dependentCards'] == 'stacked';
 
-        final subSchema = mapEntry.value;
-        final subName = mapEntry.key;
+    // `nestIn: <field>` on a field: it is drawn inside that field's card
+    // (the field must have `wrapInCard`), so a follow-up question's own
+    // dependent sits within it. Visible nested fields leave the top level.
+    String? nestParent(PropertySchema schema) {
+      final parent = schema.conditions?['nestIn'];
+      return parent is String && parent.isNotEmpty ? parent : null;
+    }
 
-        final field = JsonFormBuilder(
-          key: ValueKey(subName),
+    final visibleNames = visibleEntries.map((e) => e.key).toSet();
+    final nestedByParent = <String, List<MapEntry<String, PropertySchema>>>{};
+    for (final entry in visibleEntries) {
+      final parent = nestParent(entry.value);
+      if (parent != null && visibleNames.contains(parent)) {
+        (nestedByParent[parent] ??= []).add(entry);
+      }
+    }
+    final topLevelEntries = visibleEntries.where((entry) {
+      final parent = nestParent(entry.value);
+      return parent == null || !visibleNames.contains(parent);
+    }).toList();
+
+    Widget buildField(MapEntry<String, PropertySchema> entry) =>
+        JsonFormBuilder(
+          key: ValueKey(entry.key),
           pageName: widget.pageName,
           currentSchemaKey: widget.currentSchemaKey,
-          formControlName: subName,
-          schema: subSchema,
+          formControlName: entry.key,
+          schema: entry.value,
           components: widget.components,
           navigationParams: widget.navigationParams,
         );
 
-        final bool wrapInCard = subSchema.conditions?['wrapInCard'] == true;
-        final Widget fieldWidget = wrapInCard
-            ? DigitCard(
-                cardType: CardType.secondary,
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(
-                    spacer4 - 2, spacer4, spacer4 - 2, spacer4 - 2),
-                children: [field],
-              )
-            : field;
+    Widget dependentCard(Widget child) => DigitCard(
+          cardType: CardType.secondary,
+          width: double.infinity,
+          padding: stacked
+              ? const EdgeInsets.all(spacer3)
+              : const EdgeInsets.fromLTRB(
+                  spacer4 - 2, spacer4, spacer4 - 2, spacer4 - 2),
+          borderRadius:
+              stacked ? BorderRadius.circular(radius1) : null,
+          children: [child],
+        );
 
-        final isLast = index == visibleEntries.length - 1;
+    bool isCard(MapEntry<String, PropertySchema> entry) =>
+        entry.value.conditions?['wrapInCard'] == true;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ...topLevelEntries.asMap().entries.map((entry) {
+        final index = entry.key;
+        final mapEntry = entry.value;
+        final subName = mapEntry.key;
+
+        final field = buildField(mapEntry);
+        final nested = nestedByParent[subName] ?? const [];
+
+        // The field followed by the fields nested in it.
+        final Widget content = nested.isEmpty
+            ? field
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  field,
+                  for (final child in nested) ...[
+                    SizedBox(height: stacked ? spacer3 : spacer4),
+                    isCard(child)
+                        ? dependentCard(buildField(child))
+                        : buildField(child),
+                  ],
+                ],
+              );
+
+        final bool wrapInCard = isCard(mapEntry);
+        final Widget fieldWidget =
+            wrapInCard ? dependentCard(content) : content;
+
+        final isLast = index == topLevelEntries.length - 1;
         final nextIsDependent = !isLast &&
-            visibleEntries[index + 1].value.visibilityCondition != null;
+            topLevelEntries[index + 1].value.visibilityCondition != null;
+
+        // Stacked dependents: 12 from the question to its first card, 8
+        // between the cards.
+        if (stacked && !isLast && isCard(topLevelEntries[index + 1])) {
+          return Padding(
+            padding:
+                EdgeInsets.only(bottom: wrapInCard ? spacer2 : spacer3),
+            child: fieldWidget,
+          );
+        }
 
         if (showDividers && !isLast && !nextIsDependent) {
           return Column(
@@ -824,7 +990,18 @@ class _JsonFormBuilderState extends LocalizedState<JsonFormBuilder> {
                 padding: const EdgeInsets.only(bottom: 16.0),
                 child: fieldWidget,
               );
-      }).toList(),
+      }),
+        // Each of these builds as Offstage (see build()), so it takes no space.
+        ...offstageEntries.map((entry) => JsonFormBuilder(
+              key: ValueKey(entry.key),
+              pageName: widget.pageName,
+              currentSchemaKey: widget.currentSchemaKey,
+              formControlName: entry.key,
+              schema: entry.value,
+              components: widget.components,
+              navigationParams: widget.navigationParams,
+            )),
+      ],
     );
   }
 

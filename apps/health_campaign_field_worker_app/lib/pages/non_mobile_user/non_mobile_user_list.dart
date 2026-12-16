@@ -39,6 +39,9 @@ import '../../widgets/no_result_card/no_result_card.dart';
 import '../../widgets/non_mobile_user/non_mobile_user_card.dart';
 import '../../widgets/non_mobile_user/show_qr_code_non_mobile_user.dart';
 
+/// Telemetry name of the face attendance screen opened from this list.
+const _faceAttendanceRouteName = 'NonMobileFaceAttendanceRoute';
+
 @RoutePage()
 class NonMobileUserListPage extends LocalizedStatefulWidget {
   const NonMobileUserListPage({super.key});
@@ -174,6 +177,8 @@ class _NonMobileUserListPageState
 
       await Navigator.of(context).push(
         MaterialPageRoute(
+          // Named so telemetry can track this screen.
+          settings: const RouteSettings(name: _faceAttendanceRouteName),
           builder: (_) => MultiBlocProvider(
             providers: [
               BlocProvider(
