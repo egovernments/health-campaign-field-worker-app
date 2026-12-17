@@ -10,6 +10,7 @@ import 'package:digit_forms_engine/blocs/forms/forms.dart';
 import 'package:digit_forms_engine/forms_engine.dart'
     show ScannerComparisonRegistry;
 import 'package:digit_showcase/showcase_widget.dart';
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/services/location_bloc.dart';
 import 'package:digit_ui_components/theme/digit_extended_theme.dart';
@@ -1573,6 +1574,11 @@ class _AuthenticatedPageWrapperState extends State<AuthenticatedPageWrapper>
         ?.map((e) => SidebarItem(
               title: e.label,
               onPressed: () async {
+                DigitTelemetry.instance.actionTapped(
+                  'select_language',
+                  widgetType: 'button',
+                  properties: {'language': e.value.toString()},
+                );
                 _isLanguageLoaderShowing = true;
                 DigitLoaders.overlayLoader(context: context);
 

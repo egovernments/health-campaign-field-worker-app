@@ -210,8 +210,8 @@ class TelemetrySetup {
   bool get _tracksConnectivity => _telemetry.isEnabled && _connectivityRule;
 
   /// Sends a tracked flow-builder tap. The tracker adds the module, screen
-  /// and `screenContext`, and drops it unless the module's `analytics.track`
-  /// has `actions`.
+  /// and `screenContext`, and drops it unless the module's `analytics` block
+  /// is enabled.
   void _onWidgetTap(FlowWidgetTap tap) {
     _telemetry.actionTapped(
       tap.widget,

@@ -31,7 +31,7 @@ TelemetryRouteObserver: route changes ──▶ ScreenTracker
 | `ScreenTracker` | no | Knows the open module and its policy, the screen on top and its params, time on screen (paused in background); one step per frame; sends `$screen`, `navigated`, `action` after the policy check. | Talk to the tool, filter personal data, know about login. |
 | `TelemetrySender` | no | Sends: on/off, remembers the user and common properties until `start`, drops personal-looking keys and unsupported values, catches every provider error. | Know about screens, modules or rules. |
 | `TelemetryRouteObserver` | no (`TelemetryRoute`, `TelemetryRouteResolver` are) | Turns push / pop / replace into "screen shown" / "home shown". | Name screens (the app's resolver does). |
-| `TrackingPolicy` | yes | What may be sent: modules, screens (with `*`), capabilities (`screens`, `navigation`, `backNavigation`, `timeOnScreen`, `actions`), `screenContext`. Built from JSON; `forModule` reads one module's `analytics` block. | Send anything. |
+| `TrackingPolicy` | yes | What may be sent: modules, screens (with `*`), capabilities (`SCREENS`, `NAVIGATION`, `BACK_NAVIGATION`, `TIME_ON_SCREEN`; APP only: `CONNECTIVITY`), `screenContext`. Built from JSON; `forModule` reads one module's `analytics` block (whole module on or off, no screen filter); `fromJson` builds the APP rules (with a screen filter). | Send anything. |
 | `TelemetryEvents` | yes | Every event name and property key (`navigated`, `action`, `app_started`, `module`, `screen`, …). | Contain behaviour. |
 | `TelemetryProvider`, `PosthogProvider` | yes | Translate calls to one tool's SDK. `posthog_provider.dart` is the only file that imports `posthog_flutter`. | Anything else. |
 
@@ -41,10 +41,12 @@ TelemetryRouteObserver: route changes ──▶ ScreenTracker
 // Once, at app start.
 DigitTelemetry.initialize(PosthogProvider(host: host, apiKey: apiKey));
 await DigitTelemetry.instance.setSuperProperties({'tenant_id': tenant});
-DigitTelemetry.instance.appPolicy = TrackingPolicy.forModule(
-  TelemetryEvents.appModule,
-  {'enabled': true, 'track': ['screens']},
-);
+DigitTelemetry.instance.appPolicy = TrackingPolicy.fromJson({
+  'enabled': true,
+  'modules': [TelemetryEvents.appModule],
+  'track': ['SCREENS'],
+  'screens': {'include': ['*'], 'exclude': []},
+});
 await DigitTelemetry.instance.start(); // e.g. when a config switch is on
 
 // Router: one observer per navigator (nested routers inherit it).
@@ -66,16 +68,21 @@ DigitTelemetry.instance.track(TelemetryEvents.appStarted,
     properties: {TelemetryEvents.seconds: 3});
 ```
 
-A module's `analytics` block (no block = not tracked):
+A module's `analytics` block (no block or `"enabled": false` = nothing is
+sent for the module, button taps included):
 
 ```json
 "analytics": {
   "enabled": true,
-  "track": ["screens", "navigation", "backNavigation", "timeOnScreen", "actions"],
-  "screens": { "include": ["*"], "exclude": [] },
+  "track": ["SCREENS", "NAVIGATION", "BACK_NAVIGATION", "TIME_ON_SCREEN"],
   "screenContext": ["purpose"]
 }
 ```
+
+- `track` values are upper case and switch on screens, steps and time on
+  screen for the whole module. There is no per-flow or per-screen filter.
+- Button taps are not in `track`: a widget is tracked when its own config has
+  `"analytics": { "track": true }` and the module is enabled.
 
 ## Adding a new event
 

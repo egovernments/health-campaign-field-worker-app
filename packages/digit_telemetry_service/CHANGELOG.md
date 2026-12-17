@@ -1,6 +1,12 @@
 ## Unreleased
 
-* `TelemetryEvents.offline` / `online` (with `network_type`, `offline_seconds`) and `TrackCapability.connectivity` (`"connectivity"`), for the app's connectivity events under its APP rules; `TelemetryEvents.connectivity` (`connectionOnline` / `connectionOffline`) for the common property on every event
+* **Breaking (config):** `track` values are upper case, like other enum values in flow configs: `SCREENS`, `NAVIGATION`, `BACK_NAVIGATION`, `TIME_ON_SCREEN` (APP rules only: `CONNECTIVITY`). Lower-case values are no longer read
+* **Breaking (config):** taps no longer need `actions` in `track` (`TrackCapability.actions` removed). A tap is sent when the widget's own config has `"analytics": { "track": true }` and the module's `analytics` block is enabled; a module with no block or `"enabled": false` sends nothing, taps included. APP taps (`actionTapped` from app code) are sent whenever the APP rules track the screen
+* `TrackingPolicy.forModule` ignores a `screens` filter: screens, steps and time on screen are on or off for the whole module. A screen filter is still read by `TrackingPolicy.fromJson` (APP rules). New `TrackingPolicy.tracksScreen`
+
+* `TelemetryEvents.offline` / `online` (with `network_type`, `offline_seconds`) and `TrackCapability.connectivity` (`"CONNECTIVITY"`), for the app's connectivity events under its APP rules; `TelemetryEvents.connectivity` (`connectionOnline` / `connectionOffline`) for the common property on every event
+
+* `TelemetryEvents.dataShareCompleted` (`data_share_completed`) with `direction` `send` / `receive`, for the app's peer-to-peer data share success
 
 * `TelemetryEvents.campaignNumber` (`campaign_number`) and `campaignType` (`campaign_type`): keys for the selected campaign, sent by the app on every event
 

@@ -1,3 +1,4 @@
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/theme/digit_extended_theme.dart';
 import 'package:digit_ui_components/widgets/atoms/pop_up_card.dart';
@@ -61,6 +62,8 @@ class _DataShareHomeState extends LocalizedState<DataShareHomePage> {
                       margin: const EdgeInsets.all(spacer4),
                       inline: true,
                       onPressed: () {
+                        DigitTelemetry.instance
+                            .actionTapped('send_data', widgetType: 'card');
                         state.maybeMap(
                             orElse: () {},
                             syncInProgress: (value) {
@@ -209,6 +212,8 @@ class _DataShareHomeState extends LocalizedState<DataShareHomePage> {
                       inline: true,
                       margin: const EdgeInsets.all(spacer4),
                       onPressed: () {
+                        DigitTelemetry.instance
+                            .actionTapped('receive_data', widgetType: 'card');
                         context.router.push(
                             DevicesListRoute(deviceType: DeviceType.receiver));
                       },

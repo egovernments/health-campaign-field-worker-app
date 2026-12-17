@@ -9,28 +9,25 @@ library;
 /// The kinds of tracking a policy can switch on.
 enum TrackCapability {
   /// A screen view for every screen that comes to the top.
-  screens('screens'),
+  screens('SCREENS'),
 
   /// A step forward from one screen to another.
-  navigation('navigation'),
+  navigation('NAVIGATION'),
 
   /// A step back from one screen to another.
-  backNavigation('backNavigation'),
+  backNavigation('BACK_NAVIGATION'),
 
   /// The time spent on the screen that was left, sent with each step.
-  timeOnScreen('timeOnScreen'),
-
-  /// A tap on a widget whose config switches tracking on. This is the
-  /// module's master switch: without it no tap in the module is sent.
-  actions('actions'),
+  timeOnScreen('TIME_ON_SCREEN'),
 
   /// Going offline and coming back online (`offline`, `online`). Only read
   /// from the APP rules; a module's `track` list ignores it.
-  connectivity('connectivity');
+  connectivity('CONNECTIVITY');
 
   const TrackCapability(this.key);
 
-  /// The name used in the policy JSON.
+  /// The name used in the policy JSON, in upper case like other enum values
+  /// in flow configs (e.g. `"screenType": "FORM"`).
   final String key;
 }
 
@@ -58,17 +55,19 @@ class TrackingPolicy {
   /// Nothing is tracked.
   static const off = TrackingPolicy(enabled: false);
 
-  /// Reads a policy shaped like the planned MDMS record:
+  /// Reads a policy with its own module list and screen filter, as used for
+  /// the APP rules (screens outside any module):
   /// ```json
   /// {
   ///   "enabled": true,
-  ///   "modules": ["AEFI"],
-  ///   "track": ["screens", "navigation", "backNavigation", "timeOnScreen"],
+  ///   "modules": ["APP"],
+  ///   "track": ["SCREENS", "NAVIGATION", "BACK_NAVIGATION", "TIME_ON_SCREEN"],
   ///   "screens": { "include": ["*"], "exclude": [] },
   ///   "screenContext": ["purpose"]
   /// }
   /// ```
-  /// Anything missing or malformed counts as off.
+  /// Anything missing or malformed counts as off. `track` values must match
+  /// [TrackCapability.key] exactly (upper case); unknown values are ignored.
   factory TrackingPolicy.fromJson(Map<String, dynamic> json) {
     List<String> strings(Object? value) =>
         value is List ? value.whereType<String>().toList() : const [];
@@ -94,15 +93,18 @@ class TrackingPolicy {
   /// ```json
   /// "analytics": {
   ///   "enabled": true,
-  ///   "track": ["screens", "navigation", "backNavigation", "timeOnScreen"],
+  ///   "track": ["SCREENS", "NAVIGATION", "BACK_NAVIGATION", "TIME_ON_SCREEN"],
   ///   "screenContext": ["purpose"]
   /// }
   /// ```
-  /// A missing block means the module is not tracked.
+  /// A missing block, or `"enabled": false`, means nothing is sent for the
+  /// module, button taps included. Screens, steps and time on screen are
+  /// switched on or off for the whole module only: a `screens` filter in the
+  /// block is ignored.
   factory TrackingPolicy.forModule(String module, Object? json) {
     if (json is! Map) return off;
     return TrackingPolicy.fromJson({
-      ...Map<String, dynamic>.from(json),
+      ...Map<String, dynamic>.from(json)..remove('screens'),
       'modules': [module],
     });
   }
@@ -118,16 +120,22 @@ class TrackingPolicy {
       module != null &&
       modules.any((pattern) => matches(pattern, module));
 
+  /// Whether anything is tracked for [screen] in [module]: the module is
+  /// tracked and the screen passes the screen filter (a module's filter
+  /// always passes; see [TrackingPolicy.forModule]).
+  bool tracksScreen({required String? module, required String screen}) =>
+      tracksModule(module) &&
+      includeScreens.any((pattern) => matches(pattern, screen)) &&
+      !excludeScreens.any((pattern) => matches(pattern, screen));
+
   /// Whether [capability] is tracked for [screen] in [module].
   bool allows(
     TrackCapability capability, {
     required String? module,
     required String screen,
   }) =>
-      tracksModule(module) &&
       capabilities.contains(capability) &&
-      includeScreens.any((pattern) => matches(pattern, screen)) &&
-      !excludeScreens.any((pattern) => matches(pattern, screen));
+      tracksScreen(module: module, screen: screen);
 
   /// Whether [value] matches [pattern], where `*` matches any characters.
   static bool matches(String pattern, String value) {

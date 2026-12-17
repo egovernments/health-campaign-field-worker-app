@@ -90,7 +90,7 @@ void main() {
     telemetry.moduleOpened('HOUSEHOLDSTRATEGY', {
       'analytics': {
         'enabled': true,
-        'track': ['screens', 'actions'],
+        'track': ['SCREENS'],
       },
     });
     observer.didPush(_flowPage('householdOverview'), null);

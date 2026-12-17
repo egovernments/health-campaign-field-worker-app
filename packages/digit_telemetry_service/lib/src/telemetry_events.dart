@@ -27,6 +27,10 @@ abstract final class TelemetryEvents {
   /// The connection is back after an [offline].
   static const online = 'online';
 
+  /// A peer-to-peer data share finished on this device, with [direction]
+  /// [send] or [receive].
+  static const dataShareCompleted = 'data_share_completed';
+
   // ---- Property keys -------------------------------------------------------
 
   /// Module the event belongs to, e.g. `HOUSEHOLDSTRATEGY`, or [appModule].
@@ -41,13 +45,14 @@ abstract final class TelemetryEvents {
   /// `navigated`: the screen that came to the top, or [home].
   static const to = 'to';
 
-  /// `navigated`: [forward] or [back].
+  /// `navigated`: [forward] or [back]. `data_share_completed`: [send] or
+  /// [receive].
   static const direction = 'direction';
 
   /// `navigated`: seconds spent on `from`, paused while in the background.
   static const secondsOnScreen = 'seconds_on_screen';
 
-  /// `action`: the widget's name (`analytics.id`, else `fieldName`, ...).
+  /// `action`: the widget's name (`fieldName`, else `label`, ...).
   static const widget = 'widget';
 
   /// `action`: the widget's kind, e.g. `button`.
@@ -90,6 +95,12 @@ abstract final class TelemetryEvents {
 
   /// `direction` of a step back to an earlier screen.
   static const back = 'back';
+
+  /// `direction` of a data share this device sent.
+  static const send = 'send';
+
+  /// `direction` of a data share this device received.
+  static const receive = 'receive';
 
   /// `network_type` when back on Wi-Fi.
   static const wifi = 'wifi';

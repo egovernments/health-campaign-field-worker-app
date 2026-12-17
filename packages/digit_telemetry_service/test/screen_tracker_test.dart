@@ -48,28 +48,24 @@ class _FakeTelemetry implements TelemetrySender {
 
 TrackingPolicy _policy({
   String module = 'AEFI',
-  List<String> exclude = const [],
+  bool enabled = true,
   List<String> screenContext = const [],
   List<String> track = const [
-    'screens',
-    'navigation',
-    'backNavigation',
-    'timeOnScreen',
+    'SCREENS',
+    'NAVIGATION',
+    'BACK_NAVIGATION',
+    'TIME_ON_SCREEN',
   ],
 }) =>
     TrackingPolicy.forModule(module, {
-      'enabled': true,
+      'enabled': enabled,
       'track': track,
-      'screens': {
-        'include': ['*'],
-        'exclude': exclude,
-      },
       'screenContext': screenContext,
     });
 
 final _appPolicy = TrackingPolicy.forModule(ScreenTracker.appModule, {
   'enabled': true,
-  'track': ['screens'],
+  'track': ['SCREENS'],
 });
 
 const _home = 'HomeRoute';
@@ -144,7 +140,8 @@ void main() {
     expect(seconds, lessThan(0.3));
   });
 
-  testWidgets('other modules and excluded screens are not sent',
+  testWidgets(
+      'other modules are not sent; a module has no per-screen filter',
       (tester) async {
     final fake = _FakeTelemetry();
     final tracker = ScreenTracker(service: fake);
@@ -158,17 +155,54 @@ void main() {
     expect(fake.screens, isEmpty);
     expect(fake.events, isEmpty);
 
+    // A `screens` filter in a module block is ignored: the whole module is
+    // tracked.
     tracker.moduleOpened('AEFI',
-        policy: _policy(exclude: ['AEFI_CREATE/child*']));
+        policy: TrackingPolicy.forModule('AEFI', {
+          'enabled': true,
+          'track': ['SCREENS', 'NAVIGATION'],
+          'screens': {
+            'include': ['*'],
+            'exclude': ['AEFI_CREATE/child*'],
+          },
+        }));
     tracker.screenShown('AEFI_CREATE/aefiLocation', forward: true);
     await tester.pump();
     tracker.screenShown('AEFI_CREATE/childDetails', forward: true);
     await tester.pump();
 
-    expect(fake.screens, ['AEFI_CREATE/aefiLocation']);
-    // The step is still sent: its `from` screen is not excluded.
+    expect(fake.screens,
+        ['AEFI_CREATE/aefiLocation', 'AEFI_CREATE/childDetails']);
     expect(fake.steps(),
         ['AEFI_CREATE/aefiLocation → AEFI_CREATE/childDetails (forward)']);
+  });
+
+  testWidgets('APP rules keep their screen filter', (tester) async {
+    final fake = _FakeTelemetry();
+    final tracker = ScreenTracker(
+      service: fake,
+      appPolicy: TrackingPolicy.fromJson({
+        'enabled': true,
+        'modules': [ScreenTracker.appModule],
+        'track': ['SCREENS', 'NAVIGATION'],
+        'screens': {
+          'include': ['*'],
+          'exclude': ['Profile*'],
+        },
+      }),
+    );
+
+    tracker.homeShown(_home);
+    await tester.pump();
+    tracker.screenShown('ProfileRoute', forward: true);
+    await tester.pump();
+    tracker.actionTapped('editProfile', widgetType: 'button');
+
+    expect(fake.screens, [_home]);
+    // The step is still sent: its `from` screen is not excluded.
+    expect(fake.steps(), ['$_home → ProfileRoute (forward)']);
+    // No tap on an excluded screen.
+    expect(fake.events.where((e) => e.name == 'action'), isEmpty);
   });
 
   testWidgets('nothing is sent with the default (off) policies',
@@ -290,7 +324,7 @@ void main() {
   group('entering a module', () {
     final appWithSteps = TrackingPolicy.forModule(ScreenTracker.appModule, {
       'enabled': true,
-      'track': ['screens', 'navigation', 'timeOnScreen'],
+      'track': ['SCREENS', 'NAVIGATION', 'TIME_ON_SCREEN'],
     });
 
     testWidgets('the step from an APP screen into the module is sent as APP',
@@ -372,26 +406,25 @@ void main() {
   });
 
   group('taps', () {
-    const allWithActions = [
-      'screens',
-      'navigation',
-      'backNavigation',
-      'timeOnScreen',
-      'actions',
+    const all = [
+      'SCREENS',
+      'NAVIGATION',
+      'BACK_NAVIGATION',
+      'TIME_ON_SCREEN',
     ];
 
     Future<(_FakeTelemetry, ScreenTracker)> onScreen(
       WidgetTester tester, {
-      List<String> track = allWithActions,
-      List<String> exclude = const [],
+      List<String> track = all,
+      bool enabled = true,
     }) async {
       final fake = _FakeTelemetry();
       final tracker = ScreenTracker(service: fake);
       tracker.moduleOpened('HOUSEHOLDSTRATEGY',
           policy: _policy(
             module: 'HOUSEHOLDSTRATEGY',
+            enabled: enabled,
             track: track,
-            exclude: exclude,
             screenContext: ['purpose'],
           ));
       tracker.screenShown(
@@ -433,39 +466,60 @@ void main() {
       });
     });
 
-    testWidgets('no tap is sent without "actions" in the module policy',
+    testWidgets('a tap needs nothing in the module track list',
         (tester) async {
-      final (fake, tracker) = await onScreen(tester, track: ['screens']);
+      final (fake, tracker) = await onScreen(tester, track: []);
+      tracker.actionTapped('registerBeneficiary', widgetType: 'button');
+      expect(actions(fake).single.properties['widget'], 'registerBeneficiary');
+    });
+
+    testWidgets('no tap is sent when the module is not enabled',
+        (tester) async {
+      final (fake, tracker) = await onScreen(tester, enabled: false);
       tracker.actionTapped('registerBeneficiary', widgetType: 'button');
       expect(actions(fake), isEmpty);
     });
 
-    testWidgets('no tap is sent on an excluded screen', (tester) async {
-      final (fake, tracker) =
-          await onScreen(tester, exclude: ['householdOverview']);
+    testWidgets('no tap is sent in a module without an analytics block',
+        (tester) async {
+      final fake = _FakeTelemetry();
+      final tracker = ScreenTracker(service: fake, appPolicy: _appPolicy);
+      tracker.moduleOpened('REGISTRATION');
+      tracker.screenShown('searchBeneficiary',
+          forward: true, isFlowScreen: true);
+      await tester.pump();
       tracker.actionTapped('registerBeneficiary', widgetType: 'button');
       expect(actions(fake), isEmpty);
     });
 
-    testWidgets('no tap is sent before any screen or outside a module',
+    testWidgets('no tap before any screen; APP taps follow the APP rules',
         (tester) async {
       final fake = _FakeTelemetry();
       final tracker = ScreenTracker(service: fake, appPolicy: _appPolicy);
 
       tracker.actionTapped('registerBeneficiary', widgetType: 'button');
+      expect(actions(fake), isEmpty);
+
       tracker.homeShown(_home);
       await tester.pump();
-      // APP tracks screens only, so taps on Home are not sent.
       tracker.actionTapped('syncButton', widgetType: 'button');
+      expect(actions(fake).single.properties['module'], 'APP');
+      expect(actions(fake).single.properties['screen'], _home);
+    });
 
+    testWidgets('no APP tap when the APP rules are off', (tester) async {
+      final fake = _FakeTelemetry();
+      final tracker = ScreenTracker(service: fake);
+      tracker.homeShown(_home);
+      await tester.pump();
+      tracker.actionTapped('syncButton', widgetType: 'button');
       expect(actions(fake), isEmpty);
     });
 
     testWidgets('a tap after opening a new module uses that module',
         (tester) async {
       final (fake, tracker) = await onScreen(tester);
-      tracker.moduleOpened('AEFI',
-          policy: _policy(track: ['screens', 'actions']));
+      tracker.moduleOpened('AEFI', policy: _policy(track: ['SCREENS']));
       // No AEFI screen is on top yet: nothing to attach the tap to.
       tracker.actionTapped('saveButton', widgetType: 'button');
       tracker.screenShown('aefiOverview', forward: true, isFlowScreen: true);
@@ -491,13 +545,21 @@ void main() {
   test('module policy from a flow config analytics block', () {
     final policy = TrackingPolicy.forModule('HOUSEHOLDSTRATEGY', {
       'enabled': true,
-      'track': ['screens', 'actions', 'unknownCapability'],
+      // Lower case, `actions` and unknown values are ignored.
+      'track': ['SCREENS', 'navigation', 'actions', 'unknownCapability'],
+      'screens': {
+        'include': ['nothing'],
+        'exclude': ['*'],
+      },
       'screenContext': ['purpose'],
     });
     expect(policy.tracksModule('HOUSEHOLDSTRATEGY'), isTrue);
     expect(policy.tracksModule('AEFI'), isFalse);
-    expect(policy.capabilities,
-        {TrackCapability.screens, TrackCapability.actions});
+    expect(policy.capabilities, {TrackCapability.screens});
+    // The `screens` filter is ignored for a module.
+    expect(
+        policy.tracksScreen(module: 'HOUSEHOLDSTRATEGY', screen: 'anyScreen'),
+        isTrue);
     expect(policy.screenContext, ['purpose']);
     expect(
         TrackingPolicy.forModule('AEFI', null).tracksModule('AEFI'), isFalse);

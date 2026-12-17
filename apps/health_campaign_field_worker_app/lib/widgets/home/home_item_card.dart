@@ -1,3 +1,4 @@
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:digit_ui_components/theme/digit_extended_theme.dart';
 import 'package:digit_ui_components/theme/radius.dart';
 import 'package:digit_ui_components/theme/spacers.dart';
@@ -38,7 +39,15 @@ class HomeItemCard extends StatelessWidget {
       color: theme.colorTheme.paper.primary,
       borderRadius: BorderRadius.circular(radius4),
       child: InkWell(
-        onTap: onPressed,
+        onTap: onPressed == null
+            ? null
+            : () {
+                DigitTelemetry.instance.actionTapped(
+                  label,
+                  widgetType: 'card',
+                );
+                onPressed!();
+              },
         borderRadius: BorderRadius.circular(radius4),
         child: Container(
           decoration: BoxDecoration(

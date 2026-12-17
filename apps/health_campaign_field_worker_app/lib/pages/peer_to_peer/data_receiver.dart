@@ -1,4 +1,5 @@
 import 'package:attendance_management/widgets/back_navigation_help_header.dart';
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/theme/digit_extended_theme.dart';
 import 'package:digit_ui_components/widgets/atoms/digit_divider.dart';
@@ -76,6 +77,14 @@ class _DataReceiverPageState extends LocalizedState<DataReceiverPage> {
         onPopInvoked: (pop) {},
         child: BlocListener<PeerToPeerBloc, PeerToPeerState>(
           listener: (context, state) {
+            if (state is DataReceived) {
+              DigitTelemetry.instance.track(
+                TelemetryEvents.dataShareCompleted,
+                properties: {
+                  TelemetryEvents.direction: TelemetryEvents.receive,
+                },
+              );
+            }
             if (state is FailedDataTransfer) {
               Toast.showToast(
                 context,

@@ -227,8 +227,10 @@ class ScreenTracker with WidgetsBindingObserver {
 
   /// Called when a widget with tracking switched on is tapped on the current
   /// screen (a popup's buttons belong to the page under the popup). Sends
-  /// `action` if the active policy allows [TrackCapability.actions] for the
-  /// current screen.
+  /// `action` if the active policy tracks the current screen: the module's
+  /// `analytics` block is enabled (for APP: the screen is not excluded). The
+  /// widget's own config decides whether it is tracked; no capability in the
+  /// `track` list is needed.
   ///
   /// [widget] names the widget (e.g. `registerBeneficiary`), [widgetType] is
   /// its kind (e.g. `button`) and [actionTypes] lists what the tap runs (e.g.
@@ -246,10 +248,8 @@ class ScreenTracker with WidgetsBindingObserver {
     if (screen == null) return;
     final module = _activeModule;
     final policy = _activePolicy;
-    if (!policy.allows(TrackCapability.actions,
-        module: module, screen: screen)) {
-      return;
-    }
+
+    if (!policy.tracksScreen(module: module, screen: screen)) return;
 
     final props = <String, Object>{
       for (final entry in properties.entries)

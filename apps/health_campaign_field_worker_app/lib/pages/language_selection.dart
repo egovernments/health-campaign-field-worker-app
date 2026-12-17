@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/theme/digit_extended_theme.dart';
 import 'package:digit_ui_components/theme/spacers.dart';
@@ -132,6 +133,13 @@ class _LanguageSelectionPageState extends State<LanguageSelectionPage> {
                               );
                             }).toList(),
                             onLanguageChange: (value) async {
+                              DigitTelemetry.instance.actionTapped(
+                                'select_language',
+                                widgetType: 'card',
+                                properties: {
+                                  'language': value.value.toString(),
+                                },
+                              );
                               final info = await PackageInfo.fromPlatform();
                               Constants().initialize(info.version);
                               int index = languages.indexWhere(

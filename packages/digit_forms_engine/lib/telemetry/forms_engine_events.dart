@@ -11,8 +11,8 @@ class FormTap {
     this.properties = const {},
   });
 
-  /// The name: `analytics.id`, else the page name (page buttons) or
-  /// `page.field` (field buttons).
+  /// The name: the page name (page buttons) or `page.field` (field
+  /// buttons).
   final String widget;
 
   /// [FormsEngineEvents.pageFormat] or [FormsEngineEvents.fieldFormat].
@@ -34,13 +34,13 @@ class FormTap {
 /// multi-entity tabs) only when the field config has it:
 /// ```json
 /// { "page": "householdLocation", "actionLabel": "SAVE",
-///   "analytics": { "track": true, "id": "save_location" } }
+///   "analytics": { "track": true } }
 ///
 /// { "page": "householdLocation",
 ///   "analytics": { "track": true, "buttons": ["next", "alert_primary"] } }
 ///
 /// { "fieldName": "latLng", "format": "latLng",
-///   "analytics": { "track": true, "id": "household_gps" } }
+///   "analytics": { "track": true } }
 /// ```
 /// `buttons` (optional) limits which of the page's or field's buttons are
 /// reported. Without the block, or with `"track": false`, nothing is
@@ -123,7 +123,8 @@ class FormsEngineEvents {
     final buttons = analytics['buttons'];
     if (buttons is List && !buttons.contains(button)) return null;
 
-    final widget = _firstText([analytics['id'], defaultName]);
+    // final widget = _firstText([analytics['id'], defaultName]);
+    final widget = _firstText([defaultName]);
     if (widget == null) return null;
 
     final fixed = analytics['properties'];

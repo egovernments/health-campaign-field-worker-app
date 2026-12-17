@@ -37,11 +37,21 @@ void main() {
       expect(tapOf(analytics, button: FormsEngineEvents.secondary), isNull);
     });
 
-    test('the name is analytics.id, else the default name', () {
-      expect(tapOf({'track': true, 'id': ' save_location '})?.widget,
-          'save_location');
-      expect(tapOf({'track': true, 'id': ''})?.widget, 'householdLocation');
+    // `analytics.id` is no longer read (2026-12-17).
+    // test('the name is analytics.id, else the default name', () {
+    //   expect(tapOf({'track': true, 'id': ' save_location '})?.widget,
+    //       'save_location');
+    //   expect(tapOf({'track': true, 'id': ''})?.widget, 'householdLocation');
+    //   expect(tapOf({'track': true}, defaultName: null), isNull);
+    // });
+
+    test('the name is the default name; analytics.id is ignored', () {
+      expect(tapOf({'track': true, 'id': 'save_location'})?.widget,
+          'householdLocation');
+      expect(tapOf({'track': true})?.widget, 'householdLocation');
       expect(tapOf({'track': true}, defaultName: null), isNull);
+      expect(tapOf({'track': true, 'id': 'save_location'}, defaultName: null),
+          isNull);
     });
 
     test('properties: fixed ones, then details, and button always wins', () {

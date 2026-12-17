@@ -13,8 +13,7 @@ class FlowWidgetTap {
   /// The widget's format, e.g. `button`, `card`, `actionPopup`.
   final String format;
 
-  /// The widget's name: `analytics.id`, else `fieldName`, else `label`,
-  /// else `heading`. Labels are localization keys, so the name is the same
+  /// The widget's name: `fieldName`, else `label`, else `heading`. Labels are localization keys, so the name is the same
   /// in every language.
   final String widget;
 
@@ -36,7 +35,7 @@ class FlowWidgetTap {
 ///   "analytics": { "track": true } }
 ///
 /// { "format": "button", "fieldName": "saveFilter",
-///   "analytics": { "track": true, "id": "download_beneficiary_id",
+///   "analytics": { "track": true,
 ///                  "properties": { "popup": "low_ids" } } }
 /// ```
 /// Without the block, or with `"track": false`, nothing is reported.
@@ -87,7 +86,6 @@ class FlowBuilderEvents {
 
     // Decide, what to consider as the widget's name
     final widget = _firstText([
-      analytics['id'],
       config['fieldName'],
       config['label'],
       config['heading'],

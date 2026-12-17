@@ -90,17 +90,16 @@ Route<void> _page(String? name,
 
 final _appPolicy = TrackingPolicy.forModule('APP', {
   'enabled': true,
-  'track': ['screens'],
+  'track': ['SCREENS'],
 });
 
 const _enumerationAnalytics = {
   'enabled': true,
   'track': [
-    'screens',
-    'navigation',
-    'backNavigation',
-    'timeOnScreen',
-    'actions'
+    'SCREENS',
+    'NAVIGATION',
+    'BACK_NAVIGATION',
+    'TIME_ON_SCREEN',
   ],
   'screenContext': ['purpose'],
 };
@@ -170,7 +169,7 @@ void main() {
     observer.didReplace(newRoute: home, oldRoute: project);
     top = home;
     await frame();
-    tap('syncButton'); // APP has no "actions": dropped
+    tap('syncButton'); // APP rules on: sent (taps need no `track` value)
     await push(_page(null)); // a dialog: ignored
     observer.didPop(_page(null), home);
     top = home;
@@ -252,7 +251,7 @@ void main() {
     observer.didPop(village, home);
     top = home;
     await frame();
-    tap('afterModule'); // APP again: dropped
+    tap('afterModule'); // APP again: sent under the APP rules
 
     // Telemetry switched off: nothing is sent; switched on again.
     await stop();

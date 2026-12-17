@@ -30,7 +30,10 @@ void main() {
           'register');
     });
 
-    test('the name falls back from id to fieldName, label, heading', () {
+    // `analytics.id` is no longer read (2026-12-17).
+    // test('the name falls back from id to fieldName, label, heading', () {
+    test('the name falls back from fieldName to label, heading; id ignored',
+        () {
       String? nameOf(Map<String, dynamic> config) =>
           FlowBuilderEvents.getFlowWidgetTap(
             format: 'button',
@@ -43,8 +46,11 @@ void main() {
             },
           )?.widget;
 
+      // expect(nameOf({'id': 'download_id', 'fieldName': 'saveFilter'}),
+      //     'download_id');
       expect(nameOf({'id': 'download_id', 'fieldName': 'saveFilter'}),
-          'download_id');
+          'saveFilter');
+      expect(nameOf({'id': 'download_id'}), isNull);
       expect(nameOf({'fieldName': 'saveFilter', 'label': 'L'}), 'saveFilter');
       expect(nameOf({'label': 'HCM_SAVE', 'heading': 'H'}), 'HCM_SAVE');
       expect(nameOf({'heading': 'HCM_MENU'}), 'HCM_MENU');

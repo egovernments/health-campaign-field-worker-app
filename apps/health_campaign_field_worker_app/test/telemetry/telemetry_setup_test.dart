@@ -201,7 +201,7 @@ void main() {
       'initialPage': 'searchBeneficiary',
       'analytics': {
         'enabled': true,
-        'track': ['screens'],
+        'track': ['SCREENS'],
       },
     });
     observer.didPush(_flowPage('searchBeneficiary'), null);
@@ -211,10 +211,11 @@ void main() {
 
   testWidgets('tracked flow-builder taps are sent as action', (tester) async {
     final observer = DigitTelemetry.instance.routeObserver(_resolve);
+    // Taps need no `track` value; the module only has to be enabled.
     DigitTelemetry.instance.moduleOpened('HOUSEHOLDSTRATEGY', {
       'analytics': {
         'enabled': true,
-        'track': ['screens', 'actions'],
+        'track': ['SCREENS'],
       },
     });
     observer.didPush(_flowPage('searchBeneficiary'), null);
@@ -245,9 +246,10 @@ void main() {
         .actionTapped('select_boundary', widgetType: 'card');
     expect(fake.calls, ['track:action:null']);
 
+    // APP rules switched off: no tap is sent.
     fake.appPolicy = TrackingPolicy.forModule(TelemetryEvents.appModule, {
-      'enabled': true,
-      'track': ['screens'],
+      'enabled': false,
+      'track': ['SCREENS'],
     });
     DigitTelemetry.instance
         .actionTapped('choose_another_boundary', widgetType: 'button');
@@ -336,7 +338,7 @@ void main() {
       wire();
       fake.appPolicy = TrackingPolicy.forModule(TelemetryEvents.appModule, {
         'enabled': true,
-        'track': ['screens'],
+        'track': ['SCREENS'],
       });
       await report(none);
       await report(wifi, after: const Duration(seconds: 5));
@@ -412,7 +414,7 @@ void main() {
       wire(null);
       fake.appPolicy = TrackingPolicy.forModule(TelemetryEvents.appModule, {
         'enabled': true,
-        'track': ['screens'],
+        'track': ['SCREENS'],
       });
       network.add([ConnectivityResult.none]);
       await pumpEventQueue();

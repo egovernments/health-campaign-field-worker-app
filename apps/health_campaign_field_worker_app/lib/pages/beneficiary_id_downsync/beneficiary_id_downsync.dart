@@ -1,9 +1,9 @@
 import 'dart:math';
 
-import 'package:auto_route/auto_route.dart';
 import 'package:digit_data_model/data/data_repository.dart';
 import 'package:digit_data_model/data/repositories/package_repository/remote/unique_id_pool.dart';
 import 'package:digit_data_model/models/entities/unique_id_pool.dart';
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/theme/digit_extended_theme.dart';
 import 'package:digit_ui_components/widgets/atoms/pop_up_card.dart';
@@ -22,7 +22,6 @@ import '../../utils/i18_key_constants.dart' as i18;
 import '../../widgets/download_progress/download_spinner_content.dart';
 import '../../widgets/header/back_navigation_help_header.dart';
 import '../../widgets/localized.dart';
-import 'id_count_popup.dart';
 
 @RoutePage()
 class BeneficiaryIdDownSyncPage extends LocalizedStatefulWidget {
@@ -322,6 +321,10 @@ class _BeneficiaryIdDownSyncState extends State<BeneficiaryIdDownSyncPage> {
                               mainAxisSize: MainAxisSize.max,
                               capitalizeLetters: false,
                               onPressed: () async {
+                                DigitTelemetry.instance.actionTapped(
+                                  'download_beneficiary_ids',
+                                  widgetType: 'button',
+                                );
                                 context.read<UniqueIdBloc>().add(
                                       const UniqueIdEvent
                                           .fetchUniqueIdsFromServer(),

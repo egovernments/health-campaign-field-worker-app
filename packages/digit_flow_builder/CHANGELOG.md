@@ -1,7 +1,7 @@
 ## Unreleased
 
 - `transformJson`: a form page's `analytics` block is passed on to the forms engine (it was dropped), so page button taps can be tracked
-- Telemetry hook for taps: `FlowBuilderEvents.onWidgetTap` receives a `FlowWidgetTap` (widget name, format, action types, fixed properties) when a widget whose config has `"analytics": { "track": true }` is tapped. Reported by `button` (including popup buttons), `actionPopup`, `card`, `panelCard` actions, `menu_card`, `iconButton`, `qrScanner`, `selectButton` and `filter`, before their actions run. The name is `analytics.id`, else `fieldName`, `label` or `heading`. Widgets without the block report nothing, and a failing listener never breaks the tap
+- Telemetry hook for taps: `FlowBuilderEvents.onWidgetTap` receives a `FlowWidgetTap` (widget name, format, action types, fixed properties) when a widget whose config has `"analytics": { "track": true }` is tapped. Reported by `button` (including popup buttons), `actionPopup`, `card`, `panelCard` actions, `menu_card`, `iconButton`, `qrScanner`, `selectButton` and `filter`, before their actions run. The name is `fieldName`, else `label` or `heading`. Widgets without the block report nothing, and a failing listener never breaks the tap
 - `OPEN_SCANNER`: the scanner page is pushed with the route name `DigitScannerRoute` (was `/qr-scanner`), the same name it has when opened through the router, so telemetry reports one name for it
 
 ## 0.2.4

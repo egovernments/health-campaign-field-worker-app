@@ -2,7 +2,7 @@
 
 Shared context for the telemetry work. Read this first before coding, and update it after every decision.
 
-- **Last updated:** 2026-12-09 (row 31 answered; success screen = creation marker for rows 69/71; sheet status column)
+- **Last updated:** 2026-12-17 (all TEMP force-sample code reverted; `analytics.id` removed everywhere: names come from `fieldName`/`label`/`heading`, page name or `page.field`); 2026-12-16 (module `analytics` block: upper-case `track` values, `actions` removed, no per-screen filter for modules); 2026-12-14 (Home File Complaint card tap `open_file_complaint`); 2026-12-13 (yellow sheet rows switched on: config opt-ins in 7 sample configs + Dart hooks; sheet column I "Tracked by (event)")
 - **Discussion page (visual version):** https://claude.ai/artifact/CmRkwA4HTzz7sS533o1erh (private to the owner until shared)
 - **Config team guide:** https://claude.ai/artifact/WNuY31xRFqcfNQgEHi2FPq
 - **Requirements:** `UX Metrics - HCM` sheet → **APK Metrics** tab (83 metrics, grouped by the Approach column). Column G **Ready to build?** holds each row's status: Done · Dashboard only · Needs config · Small app change · New app feature · Not app data (local working copy, 2026-12-09)
@@ -24,6 +24,7 @@ Shared context for the telemetry work. Read this first before coding, and update
 (App paths are under `apps/health_campaign_field_worker_app/`.)
 
 **TEMP code: all reverted 2026-12-07**
+- ✅ Reverted 2026-12-17: `home.dart` `_kForceSamplePolioEnumeration` (Registration tile back to `if (schemaJsonRaw != null) {`) and `flow_navigation_utils.dart` `_kTempForceSampleModules` (STOCK, COMPLAINTS, MISSEDCHILDREN). Polio Enumeration and those modules now load the server FormConfig, which has no `analytics` block on `qa`, so nothing inside them is sent until the server configs get the blocks. No TEMP code is left in the tree.
 - ✅ Reverted: `home.dart` `_kForceSamplePolioEnumeration` (the original `if (schemaJsonRaw != null)` line is restored in the Registration tile): Polio Enumeration opened from the bundled sample.
 - ✅ Reverted: `lib/telemetry/telemetry_setup.dart` `_kForceTelemetryOn = true` (2026-12-01): skipped the MDMS `FIREBASE_CONFIG.enableAnalytics` switch, which is not set for `qa`. The app test "switch off or missing stops telemetry" passes again.
 - ✅ Reverted: `packages/digit_telemetry_service/lib/src/screen_tracker.dart` `_debugLogEvent` (2026-12-01): debug builds printed `TELEMETRY_EVENT <name> <props>` for every event the tracker sent.
@@ -44,12 +45,12 @@ One front door: app code calls only `DigitTelemetry.instance` (no `BuildContext`
 | `ScreenTracker` (internal) | `.../src/screen_tracker.dart` | Module + policy, screen on top + params, time on screen (paused in background), one step per frame; sends `$screen`, `navigated`, `action` after the policy check. Does not talk to the tool or filter data |
 | `TelemetrySender` (internal) | `.../src/telemetry_sender.dart` | Sends: on/off, remembers user + common properties until start, privacy filter (`clean()`), catches provider errors. Knows nothing about screens |
 | `TelemetryRouteObserver` (internal; `TelemetryRoute`, `TelemetryRouteResolver` exported) | `.../src/telemetry_route_observer.dart` | Route changes → "screen shown" / "home shown" |
-| `TrackingPolicy` | `.../src/tracking_policy.dart` | What may be sent: modules, screens (`*`), capabilities (`screens`, `navigation`, `backNavigation`, `timeOnScreen`, `actions`), `screenContext`; `forModule(module, analyticsBlock)` |
+| `TrackingPolicy` | `.../src/tracking_policy.dart` | What may be sent: modules, capabilities (`SCREENS`, `NAVIGATION`, `BACK_NAVIGATION`, `TIME_ON_SCREEN`; APP only `CONNECTIVITY`), `screenContext`; `forModule(module, analyticsBlock)` (whole module, `screens` filter ignored); `fromJson` for the APP rules (keeps the screen filter); `tracksScreen` gates taps |
 | `TelemetryEvents` | `.../src/telemetry_events.dart` | Catalog of every event name and property key |
 | `TelemetryProvider` / `PosthogProvider` | `.../src/telemetry_provider.dart`, `.../src/providers/posthog_provider.dart` | Tool adapter; only file importing PostHog |
 | `TelemetrySetup` (app) | `apps/.../lib/telemetry/telemetry_setup.dart` | All app wiring, used only at app start: `initialize` (PosthogProvider + common properties `tenant_id`, `app_env`, `app_version`), APP rules, flow-builder tap listener, `routeObserver()`, `onConfigLoaded` (switch + `app_started` once). Created in `main.dart`, given to `MainApplication` and `AppInitializationBloc` |
 | Screen namer (app) | `apps/.../lib/telemetry/app_screen_resolver.dart` | Names routes from flow config: page name, `<form>/<page>` (honours `startPage`), `<form>/summary`, else route name; Home → `TelemetryRoute.home` |
-| APP rules (app) | `apps/.../lib/telemetry/app_screen_policy.dart` | `appScreenPolicy`: screens, navigation, backNavigation, timeOnScreen (2026-12-04, gap 12; was screens only), include `*` |
+| APP rules (app) | `apps/.../lib/telemetry/app_screen_policy.dart` | `appScreenPolicy` (`TrackingPolicy.fromJson`, module `APP`): `SCREENS`, `NAVIGATION`, `BACK_NAVIGATION`, `TIME_ON_SCREEN`, `CONNECTIVITY`; include `*`, exclude empty (also stops taps on an excluded screen) |
 | Call sites (app) | `auth.dart:64,70` (`identify`/`reset`), `home.dart` (Registration tile ×2, Attendance) + `flow_navigation_utils.dart` ×2 (`DigitTelemetry.instance.moduleOpened`), `app.dart` (`telemetrySetup.routeObserver()`), `app_initialization.dart` (`telemetrySetup.onConfigLoaded`) | One-line calls |
 | Tap hook (flow builder) | `packages/digit_flow_builder/lib/telemetry/flow_builder_events.dart` | `FlowBuilderEvents.onWidgetTap`, set by `TelemetrySetup`; unchanged by the refactor |
 
@@ -80,7 +81,7 @@ One front door: app code calls only `DigitTelemetry.instance` (no `BuildContext`
 | Examples | `searchBeneficiary`, `HOUSEHOLD/householdLocation`, `deliverySuccess` | `LanguageSelectionRoute`, `LoginRoute`, `HomeRoute`, `ProfileRoute` |
 | Name | From config (see rules below) | Route name as is (decided) |
 | `module` | Flow config opened from home, e.g. `REGISTRATION` | `APP`; the flow's module when opened from inside a flow (decided) |
-| Turned on by | Module `analytics` block, `"screens"` in `track` | App rule in code (`appPolicy`) + MDMS kill switch (`APP_CONFIG.ENABLE_TELEMETRY`) |
+| Turned on by | Module `analytics` block, `"SCREENS"` in `track` (whole module only, since 2026-12-16) | App rule in code (`appPolicy`) + MDMS kill switch (`APP_CONFIG.ENABLE_TELEMETRY`) |
 
 **Screen name rules (dynamic)**
 
@@ -148,7 +149,7 @@ Fix: call `DigitTelemetry.instance.moduleOpened(moduleKey, moduleData)` before e
 One event, `action`, per tracked tap. Sheet rows 15 (Engagement Rate) and 16–42 (old numbering; working copy: 17–52).
 
 **Built (2026-12-01)**
-- `digit_flow_builder/lib/telemetry/flow_builder_events.dart` (exported): `FlowBuilderEvents.widgetTapped(format, json)` → `onWidgetTap(FlowWidgetTap)` only when `analytics.track == true`; name = `analytics.id` → `fieldName` → `label` → `heading`; `actionTypes` include conditional blocks; never throws. Called at the start of the tap in `button` (incl. popup footer buttons), `actionPopup`, `card`, `panelCard` (`primaryAction`/`secondaryAction` JSON), `menu_card`, `iconButton`, `qrScanner`. CHANGELOG under "Unreleased" (no version bump until the PostHog work is done).
+- `digit_flow_builder/lib/telemetry/flow_builder_events.dart` (exported): `FlowBuilderEvents.widgetTapped(format, json)` → `onWidgetTap(FlowWidgetTap)` only when `analytics.track == true`; name = `fieldName` → `label` → `heading` (`analytics.id` removed 2026-12-17); `actionTypes` include conditional blocks; never throws. Called at the start of the tap in `button` (incl. popup footer buttons), `actionPopup`, `card`, `panelCard` (`primaryAction`/`secondaryAction` JSON), `menu_card`, `iconButton`, `qrScanner`. CHANGELOG under "Unreleased" (no version bump until the PostHog work is done).
 - `TrackCapability.actions` (`"actions"` in `track`, master switch); `DigitTelemetry.instance.actionTapped(widget, widgetType:, actionTypes:, properties:)` (implemented in `ScreenTracker`) sends `action` for the current screen (keeps its params for `screenContext`); fixed properties never replace standard keys.
 - `TelemetrySetup` sets `FlowBuilderEvents.onWidgetTap` → `DigitTelemetry.instance.actionTapped`.
 - Enumeration config (`.dart` + `.json`): `"actions"` added to `analytics.track`; `"analytics": {"track": true}` on `registerBeneficiary`, `searchScanBeneficiaryButton`, `openMemberCard`, `addMemberButton`, `editIndividualButton`, `householdEditButton`, `redoseButton`, `unableToDeliverButton`, `recordCycle`; with `id`: `saveFilter` (Search filter popup) = `apply_search_filter`, `saveFilter` (Household Overview) + `saveFilter2` (Search) = `download_beneficiary_id`.
@@ -159,7 +160,7 @@ One event, `action`, per tracked tap. Sheet rows 15 (Engagement Rate) and 16–4
 | Kind | Examples (rows) | How a tap is caught |
 |---|---|---|
 | A. Config buttons (flow builder) | Register Beneficiary 16, Scan Voucher 17, Open 19, Add Member 23, Deliver Intervention 26, Refer 33, File Complaint 34, stock cards 35–40, Insufficient-stock OK popup 32 | One callback `FlowBuilderEvents.onWidgetTap(widgetJson)` at the start of each widget's tap |
-| B. Form page buttons (forms engine Next/Submit from `actionLabel`, `forms_render.dart:285`, `1213`) | Save Location 20, Save Household Details 21, Save Beneficiary 22 | 🟢 **B1 (decided 2026-11-30):** count the outcomes (see below) |
+| B. Form page buttons (forms engine Next/Submit from `actionLabel`, `forms_render.dart:285`, `1213`) | Save Location 20, Save Household Details 21, Save Beneficiary 22 | 🟢 **B2 in practice since 2026-12-07** (forms-engine hook, page `analytics` block; see 3.2). Was: ~~B1 (decided 2026-11-30):~~ count the outcomes (see below) |
 | C. Static Dart buttons | Sync, language, Share/Receive, village | One line of code per button; mostly App events (type 7) |
 
 **Decided**
@@ -167,14 +168,14 @@ One event, `action`, per tracked tap. Sheet rows 15 (Engagement Rate) and 16–4
 - **Widgets that count:** buttons, cards, menu cards, panel-card actions, icon buttons, scanner results. Not input changes (date, toggle, select, signature).
 - **More widgets (2026-12-03):** add the tap hook to `selectButton` (it is a button that runs actions / opens a popup, not a select input) and `filter` (the button that opens filters). Not tracked: `signatureCapture` (input), `backLink` (already counted by `navigated` with `direction: back`), `expandable` (show more/less, runs no actions), applied filter chips (removing a chip is a filter change). ✅ Built 2026-12-03 (`select_button_widget.dart`, `filter_widget.dart`, CHANGELOG Unreleased; no config opts in yet). Note: Polio Search opens its filter with an `actionPopup` (`filterPopUp`), which already supports tracking.
 - **Taps carry the screen's task detail:** the same `screenContext` keys as `$screen` (`purpose`, `stockEntryType`).
-- **Master switch (2026-12-01):** `"actions"` in the module's `analytics.track` must be present for any of its buttons to be sent, like `screens` / `navigation`.
+- ~~**Master switch (2026-12-01):** `"actions"` in the module's `analytics.track` must be present for any of its buttons to be sent~~ — **replaced 2026-12-16:** no `track` value for taps. A tap is sent when the widget has `"analytics": {"track": true}` and the module's `analytics` block is enabled (no block or `"enabled": false` = no taps). APP (Dart) taps are sent whenever the APP rules track the screen.
 
-**How one tap is decided:** module block has `"actions"` in `track` → widget `analytics.track == true` → id = `analytics.id` → `fieldName` → `label` → `heading` (labels are localization keys, same in every language) → add `screenContext` keys + fixed `analytics.properties` → send `action`.
+**How one tap is decided (2026-12-16):** module `analytics` block present with `"enabled": true` → widget `analytics.track == true` → name = `fieldName` → `label` → `heading` (labels are localization keys, same in every language; form pages: page name, form fields: `page.field`; `analytics.id` removed 2026-12-17) → add `screenContext` keys + fixed `analytics.properties` → send `action`.
 
 ```json
 { "fieldName": "registerBeneficiary", "analytics": { "track": true } }
 { "fieldName": "clearFilter2",
-  "analytics": { "track": true, "id": "register_skip_low_ids", "properties": { "id_pool": "low" } } }
+  "analytics": { "track": true, "properties": { "id_pool": "low" } } }
 ```
 
 **Where the callback goes** (once per tap, before actions; never per action)
@@ -196,7 +197,9 @@ One event, `action`, per tracked tap. Sheet rows 15 (Engagement Rate) and 16–4
 
 **Dashboard:** one saved Action per sheet row (e.g. `action` where `widget = registerBeneficiary`); Trends counts / unique users; breakdown by `purpose` / `stockEntryType`. Row 15: taps per user or per flow.
 
-**🟢 Form page buttons (kind B): B1 chosen (2026-11-30)**
+**🟢 Form page buttons (kind B): B2 built (2026-12-07); B1 was chosen on 2026-11-30**
+
+**Now (2026-12-07, commit `55227cc39`):** the forms engine reports its own page buttons (Next, Submit, secondary, popup buttons, tabs) and field buttons (GPS, scanner) through `FormsEngineEvents.onTap`, when the page or field config has `"analytics": {"track": true}` (optional `buttons` filter). The name is the page name or `page.field`. This is B2 below; the B1 text is kept as history.
 
 The forms engine draws each form page's Save/Next button itself from `actionLabel` (`forms_render.dart:285`, `1213`), with no `onAction`, so the flow-builder callback never sees it. A tap ends one of two ways: valid → next page opens; invalid → errors shown.
 
@@ -241,9 +244,9 @@ Answers "was the record really saved on the phone?" for every flow-builder save 
 **Config (decided 2026-11-30): option C — per save action, off unless switched on**
 ```json
 { "actionType": "CREATE_EVENT",
-  "properties": { "analytics": { "track": true, "id": "household_created" } } }
+  "properties": { "analytics": { "track": true } } }
 ```
-- No block or `"track": false` = not recorded (same rule as buttons). Optional `id` → sent as `save_id`.
+- No block or `"track": false` = not recorded (same rule as buttons). ~~Optional `id` → sent as `save_id`~~ — dropped 2026-12-17 (no `analytics.id` anywhere).
 - Module block needs `"saves"` in `track` only if the Button tap master-switch idea (#5) is kept.
 - Add the block to every save the sheet needs, in every campaign config; new forms aren't recorded until added.
 - Rejected: A (module on/off) and B (module + form filter).
@@ -340,10 +343,19 @@ Tick each box when coded and verified. ☑️ = coded + unit tests pass, device 
 | 2026-12-09 | Rows 59 and 61 are PostHog funnels with any start and any later end in a module (time to convert, drop-off); they count users or sessions, not attempts. Row 60 still needs a failure event. Row 82 needs the picked filter values (new app feature) |
 | 2026-12-09 | Sheet column G "Done?" replaced by "Ready to build?", one status per row: Done 22, Dashboard only 5, Needs config 36, Small app change 15, New app feature 3, Not app data 2 (user) |
 | 2026-12-09 | Telemetry on/off moved from `HCM.FIREBASE_CONFIG.enableAnalytics` to a new field `HCM.APP_CONFIG.ENABLE_TELEMETRY` (missing = off, no fallback). Reason: `enableAnalytics` (added 2024) was never read by any code and its intent is unknown. Same pattern as `BOUNDARY_LAST_LEVEL_MAX_SELECTION`. `enableAnalytics` stays in the model, unused (user) |
+| 2026-12-10 | Enumeration sample (`.dart` + `.json`): 6 more tracked taps — `beneficiaryIdMinCheck` (`open_download_beneficiary_ids`), its Skip `clearFilter2` (`skip_download_beneficiary_ids`), `latLng` field (`household_gps`: `gps_capture`, `gps_save`), and page buttons of HOUSEHOLD `beneficiaryLocation`, `householdDetails`, `beneficiaryDetails`. Not added: the second `beneficiaryIdMinCheck` and ADD_MEMBER `beneficiaryDetails`. Server FormConfig on `qa` still has no `analytics` (user) |
 | 2026-12-10 | Connectivity events (built, no timer): `offline` at the exact drop (no Wi-Fi/mobile), `online` only after an `offline`, with `network_type` (`wifi`/`mobile`) and `offline_seconds` worked out in the app; short drops are sent too (filter `offline_seconds` on the dashboard). Switched on by `connectivity` in the APP rules (`TrackCapability.connectivity`); listener in `TelemetrySetup` (`connectivity_plus`). Drop time is in memory only: if the app is closed during an outage, no `online` follows (saving it was offered, not chosen). Wi-Fi without internet counts as online, as for sync (user) |
 | 2026-12-10 | `connectivity` (`online`/`offline`) on every event as a common property: set at app start from `Connectivity().checkConnectivity()` (1 s limit; unknown until the first change if it fails) and updated by the connectivity listener before `offline`/`online` are sent. Same `connectivity` APP rule; set even before telemetry starts (the sender keeps it). Wi-Fi without internet counts as online (user) |
 | 2026-12-10 | `campaign_number` (project `referenceID`) and `campaign_type` (project `projectType`, else `additionalDetails.projectType.code`) on every event as common properties: set by `ProjectBloc.onChange` when the selected project changes (init clears it first, so login and app restart set them again; switching campaign overwrites). Built by `TelemetrySetup.campaignProperties`; empty values left out. Not gated by an APP rule (like `tenant_id`). Events before a campaign is selected don't have them (user) |
+| 2026-12-13 | Sheet "APK Metrics": light yellow = doable with config or a Dart hook on existing capability, green = verified done (never touch); column I "Tracked by (event)" names the event. Yellow rows switched on (sample configs only; server FormConfigs need the same as a follow-up): **Polio** (`.dart` + `.json`) `goForVaccinateButton` (`deliver_intervention`), page analytics on `DELIVERY/DeliveryDetails`, `UNABLETODELIVER/unableToDeliver`; **module blocks** in SMC + Bednet `REGISTRATION`, `INVENTORY` (`screenContext: ["stockEntryType"]`), `COMPLAINTS`, `CLOSEDHOUSEHOLD`; SMC page analytics on `DELIVERY/DeliveryChecklist`, `CHECKLIST/eligibilityChecklist`, `REFER_BENEFICIARY/referBeneficiary`; `insufficient_stock_ok` (SMC + Bednet popup button); Inventory taps `record_stock_receipt`/`_issued`/`_damaged`/`_loss`/`_less_excess`, `view_transactions`, `issue_or_return_next`; Complaints `file_complaint`. **Dart hooks** (`actionTapped`): `open_close_household` (Polio tile: `open_missed_children`), `sync_data`, `sync_completed_close`, `sync_nothing_pending_close` (home.dart), `select_language` with `language` (language screen + drawer), `download_beneficiary_ids`. New event `data_share_completed` with `direction` `send`/`receive` (`TelemetryEvents`), sent via `track` when the share succeeds (not gated by APP rules). Row 55 Refer = the auto-redirect `CHECKLIST/eligibilityChecklist` → `REFER_BENEFICIARY/referBeneficiary` (navigated); row 76 Return = `issue_or_return_next` tap + `stockEntryType` on the next screen; row 26 = HOUSEHOLD last-page Submit (`beneficiaryDetails`, already tracked); row 71 already sent by the module entry step (user) |
+| 2026-12-14 | Row 64 File Complaint covers two buttons: the **Home card** (Dart hook `actionTapped('open_file_complaint', widgetType: 'card')` in home.dart, APP rules) and the **Complaint Inbox** button (config `file_complaint`, needs the COMPLAINTS `analytics` block in the server FormConfig). Found because a device test showed only `HomeRoute → CurrentBoundaryRoute` for the card tap and nothing from inside COMPLAINTS (server config has no block). Sheet I64 updated. |
+| 2026-12-14 | **Every Home card is tracked in one place:** `HomeItemCard` (`lib/widgets/home/home_item_card.dart`) sends `actionTapped(analyticsId ?? label, widgetType: 'card')` before `onPressed` (APP rules; a disabled card sends nothing; a card without `analyticsId` falls back to its label key, so new cards are tracked too). All 20 cards in home.dart have an `analyticsId`: `open_file_complaint`, `open_dashboard`, `open_beneficiaries`, `open_close_household` (Polio: `open_missed_children`), `open_lqa_data_collection`, `open_inside_monitoring`, `open_manage_stock` (row 71), `open_stock_reconciliation`, `open_my_survey_forms`, `sync_data`, `sync_stock_data`, `open_beneficiary_referral`, `open_report_aefi`, `open_view_reports`, `open_manage_attendance`, `open_db`, `open_data_share`, `open_beneficiary_id`, `open_outside_household_vaccination`, `open_transit_post`. The four per-card `actionTapped` calls (`open_file_complaint`, `open_close_household`/`open_missed_children`, `sync_data`, `open_data_share`) were removed (uncommitted) so no tap is sent twice; their names are unchanged. |
+| 2026-12-14 | **Superseded the row above (same day, user's decision): Home cards are named by their label key, no `analyticsId`.** `HomeItemCard` sends `actionTapped(label, widgetType: 'card')`; the `analyticsId` field and the 20 ids in home.dart were removed (uncommitted). New names, e.g. `HOME_MANAGE_STOCK_LABEL` (was `open_manage_stock`), `HOME_FILE_COMPLAINT` (`open_file_complaint`), `HOME_CLOSE_HOUSEHOLD_LABEL` / `HOME_POLIO_MISSED_CHILDREN_LABEL` (`open_close_household` / `open_missed_children`), `HOME_SYNC_DATA_LABEL` (`sync_data`), `HOME_DATA_SHARE_LABEL` (`open_data_share`). The Beneficiaries card sends `HOME_BENEFICIARY_LABEL`, or `HOME_POLIO_REGISTRATION_LABEL` on Polio (filter by `campaign_type` or combine both). Ids stay for config widgets and other Dart taps (analysis: dropping them there causes clashes such as `saveFilter`, split counts and wording-dependent names). Sheet I64 and the sign-off page updated. |
 
+| 2026-12-16 | **Module `analytics` block simplified (team discussion):** (1) `actions` removed from `track` (`TrackCapability.actions` commented out): a button is tracked only by its own `"analytics": {"track": true}`, and only when the module block is `"enabled": true`; `enabled` controls every kind of event for the module (user). Plan A: `actions` also removed from the APP rules, so Dart `actionTapped` taps are sent whenever the APP rules track the screen. (2) `track` values are upper case like other enum values in flow configs (`SCREENS`, `NAVIGATION`, `BACK_NAVIGATION`, `TIME_ON_SCREEN`; APP only `CONNECTIVITY`); no fallback for lower case (nothing in production). (3) Screens, navigation, back navigation and time on screen are on/off for the whole module only: `forModule` ignores a `screens` filter; APP rules keep their code-only filter (`fromJson`). Updated: 7 sample `.dart` configs + 2 MDMS JSON, package + app tests, golden file (+2 APP taps), README, CHANGELOG |
+| 2026-12-17 | **`analytics.id` removed everywhere** (user): an `id` would also need console support. `FlowBuilderEvents` and `FormsEngineEvents` no longer read it (line commented out); tap names are `fieldName` → `label` → `heading` (flow builder), the page name (form page buttons) or `page.field` (form field buttons). All `id`s deleted from the sample `.dart` configs and the polio MDMS JSON (household + stock); Save result `save_id` dropped from the design. New names, e.g. `apply_search_filter` → `saveFilter`, `download_beneficiary_id` → `saveFilter` / `saveFilter2`, `add_member` → `beneficiaryDetails`, `household_gps` → `beneficiaryLocation.latLng`, `insufficient_stock_ok` → `closePopUp`, `file_complaint` → `fileComplaint`, Manage stock cards → their label/heading keys. Same-name taps are told apart by `module` + `screen` (sent with every tap). UX sheet column I and the sign-off page still use the old names |
+| 2026-12-17 | Form page buttons: the log above says **B1** (2026-11-30), but the forms-engine hook (**B2**) was built on 2026-12-07 (`55227cc39`) and is what the configs use (page-level `analytics` blocks). Section 3.2 and the button table now say B2; B1 kept as history |
+| 2026-12-17 | All TEMP code reverted (user): `_kForceSamplePolioEnumeration` (home.dart) and `_kTempForceSampleModules` (flow_navigation_utils.dart). Device tests inside HOUSEHOLDSTRATEGY, STOCK, COMPLAINTS and MISSEDCHILDREN now need the `analytics` blocks in the server FormConfigs |
 ---
 
 ## 6. Open questions
@@ -357,6 +369,7 @@ Tick each box when coded and verified. ☑️ = coded + unit tests pass, device 
 - 🔍 Do pre-login anonymous screens join the user after `identify`? (test on our PostHog server)
 - 🔍 Does the server FormConfig schema accept the extra `analytics` key, and does the admin console keep unknown keys on save?
 - ✅ ~~No campaign/project property is sent yet (charts split by tenant, not campaign)~~ — 2026-12-10: `campaign_number` + `campaign_type` on every event (see decisions)
+- 🔍 Does PostHog `reset()` at logout clear the registered common properties (`tenant_id`, `app_env`, `app_version`, `device_id`, `connectivity`) until app restart? Check on PostHog: events after a logout without `tenant_id`
 
 ---
 

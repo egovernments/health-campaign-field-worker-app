@@ -20,6 +20,7 @@ import 'package:digit_flow_builder/router/flow_builder_routes.gm.dart';
 import 'package:digit_flow_builder/utils/function_registry.dart';
 import 'package:digit_flow_builder/widgets/flow_widget_interface.dart';
 import 'package:digit_location_tracker/utils/utils.dart';
+import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/utils/component_utils.dart';
 import 'package:digit_ui_components/widgets/atoms/digit_loader.dart';
@@ -66,7 +67,6 @@ import '../sampleJsonConfigs/polio_stock_details.dart';
 import '../sampleJsonConfigs/registration_bednet_flows.dart';
 import '../sampleJsonConfigs/registration_smc_flows.dart';
 import '../sampleJsonConfigs/stock_reconciliation.dart';
-import 'package:digit_telemetry_service/digit_telemetry_service.dart';
 import '../utils/attendance_utils.dart';
 import '../utils/date_util_attendance.dart';
 import '../utils/debound.dart';
@@ -2085,6 +2085,9 @@ class _HomePageState extends LocalizedState<HomePage> {
                                   i18.syncDialog.closeButtonLabel,
                                 ),
                                 action: (ctx) {
+                                  DigitTelemetry.instance.actionTapped(
+                                      'sync_nothing_pending_close',
+                                      widgetType: 'button');
                                   Navigator.pop(ctx);
                                 },
                               ),
@@ -2108,6 +2111,9 @@ class _HomePageState extends LocalizedState<HomePage> {
                                   i18.syncDialog.closeButtonLabel,
                                 ),
                                 action: (ctx) {
+                                  DigitTelemetry.instance.actionTapped(
+                                      'sync_completed_close',
+                                      widgetType: 'button');
                                   Navigator.pop(ctx);
                                 },
                               ),

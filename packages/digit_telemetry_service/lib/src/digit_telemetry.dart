@@ -137,14 +137,11 @@ class DigitTelemetry {
 
   // ---- Events --------------------------------------------------------------
 
-  /// A tap on a widget with tracking switched on, on the current screen (a
-  /// popup's buttons belong to the page under the popup). Sent as `action`
-  /// only if the active module's `analytics.track` has `actions` and the
-  /// screen is not excluded.
-  ///
-  /// [widget] names the widget, [widgetType] is its kind (e.g. `button`),
-  /// [actionTypes] lists what the tap runs, [properties] are fixed details
-  /// (text, number or true/false only).
+  /// Records a user tap (button, card, popup button) as an `action` event,
+  /// with the current screen and module. Call it first in the tap handler.
+  /// Not for things that happen without a tap; use [track] for those.
+  /// Sent only if the current module's `analytics` block is enabled (for
+  /// APP screens: the APP rules track the screen).
   void actionTapped(
     String widget, {
     required String widgetType,
@@ -163,8 +160,10 @@ class DigitTelemetry {
     }
   }
 
-  /// Records one app-level event that does not depend on the current screen
-  /// (e.g. `app_started`). Use a name from `TelemetryEvents`.
+  /// Records something that happened without a tap at that moment (app
+  /// started, network dropped, transfer finished) as its own event name.
+  /// Sent whenever telemetry is on; adds no screen or module, so pass what's
+  /// needed in [properties]. Use names from `TelemetryEvents`.
   Future<void> track(String event, {TelemetryProperties? properties}) =>
       _sender.track(event, properties: properties);
 }

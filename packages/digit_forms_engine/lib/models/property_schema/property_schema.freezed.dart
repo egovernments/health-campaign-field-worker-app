@@ -109,7 +109,7 @@ mixin _$PropertySchema {
   @JsonKey(fromJson: _popupTimerOrNull)
   PopupTimer? get popupTimer =>
       throw _privateConstructorUsedError; // Tap tracking for this page's or field's buttons, e.g.
-// { "track": true, "id": "save_location", "buttons": ["next"] }.
+// { "track": true, "buttons": ["next"] }.
 // Read by FormsEngineEvents; no block = not tracked.
   Map<String, dynamic>? get analytics => throw _privateConstructorUsedError;
 
@@ -1231,11 +1231,11 @@ class _$PropertySchemaImpl implements _PropertySchema {
   @JsonKey(fromJson: _popupTimerOrNull)
   final PopupTimer? popupTimer;
 // Tap tracking for this page's or field's buttons, e.g.
-// { "track": true, "id": "save_location", "buttons": ["next"] }.
+// { "track": true, "buttons": ["next"] }.
 // Read by FormsEngineEvents; no block = not tracked.
   final Map<String, dynamic>? _analytics;
 // Tap tracking for this page's or field's buttons, e.g.
-// { "track": true, "id": "save_location", "buttons": ["next"] }.
+// { "track": true, "buttons": ["next"] }.
 // Read by FormsEngineEvents; no block = not tracked.
   @override
   Map<String, dynamic>? get analytics {
@@ -1614,7 +1614,7 @@ abstract class _PropertySchema implements PropertySchema {
   @JsonKey(fromJson: _popupTimerOrNull)
   PopupTimer? get popupTimer;
   @override // Tap tracking for this page's or field's buttons, e.g.
-// { "track": true, "id": "save_location", "buttons": ["next"] }.
+// { "track": true, "buttons": ["next"] }.
 // Read by FormsEngineEvents; no block = not tracked.
   Map<String, dynamic>? get analytics;
   @override
