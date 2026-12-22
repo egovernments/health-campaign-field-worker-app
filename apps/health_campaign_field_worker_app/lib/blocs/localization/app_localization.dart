@@ -62,6 +62,17 @@ class AppLocalizations {
         'This account is already logged in on another device. Continuing will log out the other device.',
     'SWITCH_MOBILE_DIALOG_CONTINUE': 'Continue',
     'SWITCH_MOBILE_DIALOG_BACK': 'Back',
+    // Messages of a server that does not have these codes yet.
+    'HOME_OLD_LIST_TITLE': 'Download the list again',
+    'HOME_OLD_LIST_DESCRIPTION':
+        'The list on this phone is from before this cycle. Some children can be missing, or can show two times. Download the list when you have network. You can also work without it.',
+    'HOME_OLD_LIST_BUTTON': 'Download',
+    'HOME_REFUSED_EDIT_TITLE': 'Some changes were not saved',
+    'HOME_REFUSED_EDIT_DESCRIPTION':
+        'Another person changed the same record first. Changes not saved: {}.',
+    'HOME_REFUSED_EDIT_ACTION':
+        'Open the record, look at the new values, and make the change again if you still need it.',
+    'HOME_REFUSED_EDIT_BUTTON': 'OK',
   };
 
   static LocalizationsDelegate<AppLocalizations> getDelegate(

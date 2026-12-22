@@ -22,6 +22,7 @@ class LocalSecureStore {
   static const manualSyncKey = 'manualSyncKey';
   static const selectedProjectTypeKey = 'selectedProjectType';
   static const dbEncryptionKeyKey = 'dbEncryptionKey';
+  static const refusedEditsKey = 'refusedEdits';
   static const currentFaceUserIdKey = 'currentFaceUserId';
   static const faceEnrollmentCompleteKey = 'faceEnrollmentComplete';
   static const isFaceGatePassedKey = 'isFaceGatePassed';
@@ -321,12 +322,17 @@ class LocalSecureStore {
     // Preserve the database encryption key before deleting all
     final encryptionKey = await storage.read(key: dbEncryptionKeyKey);
     final userTokenMapString = await storage.read(key: userVsDeviceTokenMapKey);
+    // The worker can log out before reading this message.
+    final refusedEdits = await storage.read(key: refusedEditsKey);
 
     await storage.deleteAll();
 
     // Restore the encryption key if it existed
     if (encryptionKey != null) {
       await storage.write(key: dbEncryptionKeyKey, value: encryptionKey);
+    }
+    if (refusedEdits != null) {
+      await storage.write(key: refusedEditsKey, value: refusedEdits);
     }
     if (userTokenMapString != null) {
       await storage.write(

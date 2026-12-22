@@ -8,12 +8,14 @@ import 'package:digit_data_model/models/entities/face_auth_event.dart';
 import 'package:digit_data_model/models/entities/hf_referral.dart';
 import 'package:digit_data_model/models/entities/user_action.dart';
 import 'package:digit_flow_builder/utils/utils.dart';
+import 'package:flutter/foundation.dart';
 import 'package:survey_form/models/entities/service.dart';
 import 'package:sync_service/data/repositories/sync/remote_type.dart';
 import 'package:sync_service/data/sync_entity_mapper_listener.dart';
 import 'package:sync_service/utils/utils.dart' as sync_utils;
 
 import '../utils/environment_config.dart';
+import 'refused_edits.dart';
 
 class SyncServiceMapper extends SyncEntityMapperListener {
   @override
@@ -1147,6 +1149,15 @@ class SyncServiceMapper extends SyncEntityMapperListener {
 
       default:
         break;
+    }
+
+    try {
+      await RefusedEditStore.add(
+        findRefusedEdits(operationGroupedEntity.value, responseEntities),
+      );
+    } catch (e) {
+      // The message is extra. It must not stop the sync.
+      debugPrint('Refused edits were not checked: ${e.runtimeType}');
     }
 
     return responseEntities;
