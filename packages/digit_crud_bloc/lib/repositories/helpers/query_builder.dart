@@ -74,6 +74,67 @@ class QueryBuilder {
     );
   }
 
+  /// The extra field of a record that was merged into another record. The value
+  /// is the clientReferenceId of the individual that was kept. The dedupe
+  /// service writes it on the household member and on the project beneficiary.
+  static const String mergedIntoKey = 'mergedInto';
+
+  /// Keeps a merged record out of every search, or null when [table] has none.
+  ///
+  /// A person is hidden with their household member. A household is hidden when
+  /// all its members were merged away.
+  static Expression<bool>? hideMergedExpression(
+    LocalSqlDataStore sql,
+    String table,
+  ) {
+    final info = _tableInfo(sql, table);
+    switch (info.actualTableName) {
+      case 'household_member':
+      case 'project_beneficiary':
+        return _isMerged(info).not();
+      case 'individual':
+        return notExistsQuery(_membersOf(sql, info, 'individualClientReferenceId')
+          ..where(_isMerged(_tableInfo(sql, 'householdMember'))));
+      case 'household':
+        final merged = _isMerged(_tableInfo(sql, 'householdMember'));
+        return notExistsQuery(
+                _membersOf(sql, info, 'householdClientReferenceId')
+                  ..where(merged)) |
+            existsQuery(_membersOf(sql, info, 'householdClientReferenceId')
+              ..where(merged.not()));
+      default:
+        return null;
+    }
+  }
+
+  /// Hides merged rows of a table that a cross-table subquery reads.
+  static void _hideMergedIn(
+    JoinedSelectStatement subquery,
+    TableInfo<Table, Object?> table,
+  ) {
+    if (const {'household_member', 'project_beneficiary'}
+        .contains(table.actualTableName)) {
+      subquery.where(_isMerged(table).not());
+    }
+  }
+
+  static Expression<bool> _isMerged(TableInfo<Table, Object?> table) {
+    final extra = _columnOf(table, 'additionalFields') as Expression<String>;
+    return extra.isNotNull() & extra.like('%"$mergedIntoKey"%');
+  }
+
+  static JoinedSelectStatement _membersOf(
+    LocalSqlDataStore sql,
+    TableInfo<Table, Object?> owner,
+    String memberField,
+  ) {
+    final member = _tableInfo(sql, 'householdMember');
+    return sql.selectOnly(member)
+      ..addColumns([_columnOf(member, 'clientReferenceId')])
+      ..where((_columnOf(member, memberField) as Expression<String>).equalsExp(
+          _columnOf(owner, 'clientReferenceId') as Expression<String>));
+  }
+
   /// Builds a Drift `Expression<bool>` representing
   /// `primaryKeyColumn IN (SELECT path.last.localKey FROM path.first.from
   ///   [INNER JOIN ...] WHERE <filtersOnFirstTable>)`.
@@ -119,6 +180,9 @@ class QueryBuilder {
     }
     if (joins.isNotEmpty) {
       subquery.join(joins);
+    }
+    for (final rel in path) {
+      _hideMergedIn(subquery, _tableInfo(sql, rel.from));
     }
 
     // Filters apply to the first (originally-rooted) related table.
@@ -216,6 +280,9 @@ class QueryBuilder {
       }
     }
     if (joins.isNotEmpty) subquery.join(joins);
+    for (final joined in joinedTables) {
+      _hideMergedIn(subquery, _tableInfo(sql, joined));
+    }
 
     // Apply each group's filters on its originally-rooted table.
     for (final pair in pathFilterPairs) {
@@ -721,6 +788,7 @@ class QueryBuilder {
     SearchOrderBy? orderBy,
     List<String>? selectColumns,
     List<Expression<bool>>? extraConstraints,
+    bool includeMerged = false,
   }) async {
     // Auto-chunk over-sized IN/notIn lists before the SQL ever gets built.
     // Only safe for queries that don't paginate / count / order — the resolver
@@ -756,6 +824,7 @@ class QueryBuilder {
             select: select,
             isPrimaryTable: false,
             selectColumns: selectColumns,
+            includeMerged: includeMerged,
           );
           merged.addAll(chunkRows);
         }
@@ -771,6 +840,10 @@ class QueryBuilder {
     final List<Expression<bool>> whereClauses = [];
     if (extraConstraints != null && extraConstraints.isNotEmpty) {
       whereClauses.addAll(extraConstraints);
+    }
+    if (!includeMerged) {
+      final hideMerged = hideMergedExpression(sql, table);
+      if (hideMerged != null) whereClauses.add(hideMerged);
     }
 
     double? centerLat, centerLon, radiusInKm;

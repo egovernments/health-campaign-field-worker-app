@@ -1986,7 +1986,7 @@
                           {
                             "key": "givenName",
                             "value": "field.value",
-                            "operation": "containsAll"
+                            "operation": "containsAllOrSimilar"
                           },
                           {
                             "key": "localityBoundaryCode",

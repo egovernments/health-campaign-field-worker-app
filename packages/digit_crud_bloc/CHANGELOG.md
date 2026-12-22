@@ -1,3 +1,9 @@
+## 0.1.3
+
+- Searches do not return a record that the dedupe service merged into another one (extra field `mergedInto` on the household member and the project beneficiary). A household is hidden when all its members were merged away
+- A search for the card (`projectBeneficiary.tag`) or the id (`identifier.identifierId`) of a merged child opens the child that was kept
+- Added the `containsAllOrSimilar` operator (`containsAllOrSimilarOperator`): like `containsAll`, and after the last exact row up to five rows with a similar name
+
 ## 0.1.2
 
 - `within`: fix the radius-to-bounding-box conversion. The deltas were in radians but compared against degree columns, so the box was far too small; they are now converted to degrees
