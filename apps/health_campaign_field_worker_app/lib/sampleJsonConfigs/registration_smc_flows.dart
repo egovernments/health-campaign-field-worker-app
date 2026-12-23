@@ -1986,7 +1986,7 @@
                           {
                             "key": "givenName",
                             "value": "field.value",
-                            "operation": "containsAll"
+                            "operation": "containsAllOrSimilar"
                           },
                           {
                             "key": "localityBoundaryCode",
@@ -5238,6 +5238,7 @@
         },
         {
           "actions": [
+            {"actionType": "CHECK_SIMILAR_CHILD", "properties": {}},
             {
               "actionType": "UPDATE_IDENTIFIER_STATUS",
               "properties": {
@@ -6007,6 +6008,7 @@
                     "configName": "beneficiaryRegistration"
                   }
                 },
+                {"actionType": "CHECK_SIMILAR_CHILD", "properties": {}},
                 {
                   "actionType": "UPDATE_IDENTIFIER_STATUS",
                   "properties": {
@@ -7397,6 +7399,7 @@
                 "configName": "beneficiaryRegistration"
               }
             },
+            {"actionType": "CHECK_SIMILAR_CHILD", "properties": {}},
             {
               "actionType": "UPDATE_IDENTIFIER_STATUS",
               "properties": {

@@ -23,6 +23,11 @@ const String distanceOrderField = '__distance';
 /// outside-household sites added by planners without coordinates.
 const String withinOrUnlocatedOperator = 'withinOrUnlocated';
 
+/// A `containsAll` for a name that also finds similar spellings. The results
+/// start with the rows that `containsAll` gives. After the last of them come up
+/// to five rows with a similar name, best match first.
+const String containsAllOrSimilarOperator = 'containsAllOrSimilar';
+
 /// Defines how filters across multiple tables are combined.
 enum MultiTableFilterLogic {
   /// All filters must match (intersection). Default behavior.

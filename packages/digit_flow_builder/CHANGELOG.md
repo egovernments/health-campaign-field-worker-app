@@ -1,3 +1,7 @@
+## Unreleased
+
+- An action executor can skip the actions after it: set `ActionHandler.stopKey` to `true` in the context data that it returns
+
 ## 0.2.4
 
 - `menu_card`: the `styling.elevated` drop shadow is now visible. The single 16% shadow blurred over 8 px washed out on the grey page background; it is now a tight edge shadow plus a wider, lighter lift shadow, both using `text.primary` and spacer tokens

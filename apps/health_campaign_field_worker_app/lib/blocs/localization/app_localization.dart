@@ -62,6 +62,24 @@ class AppLocalizations {
         'This account is already logged in on another device. Continuing will log out the other device.',
     'SWITCH_MOBILE_DIALOG_CONTINUE': 'Continue',
     'SWITCH_MOBILE_DIALOG_BACK': 'Back',
+    // Messages of a server that does not have these codes yet.
+    'HOME_OLD_LIST_TITLE': 'Download the list again',
+    'HOME_OLD_LIST_DESCRIPTION':
+        'The list on this phone is from before this cycle. Some children can be missing, or can show two times. Download the list when you have network. You can also work without it.',
+    'HOME_OLD_LIST_BUTTON': 'Download',
+    'HOME_REFUSED_EDIT_TITLE': 'Some changes were not saved',
+    'HOME_REFUSED_EDIT_DESCRIPTION':
+        'Another person changed the same record first. Changes not saved: {}.',
+    'HOME_REFUSED_EDIT_ACTION':
+        'Open the record, look at the new values, and make the change again if you still need it.',
+    'HOME_REFUSED_EDIT_BUTTON': 'OK',
+    'SIMILAR_CHILD_TITLE': 'Is it one of these children?',
+    'SIMILAR_CHILD_DESCRIPTION':
+        'This village already has a child with a similar name and age. Ask the family before you continue.',
+    'SIMILAR_CHILD_BIRTH_DATE': 'Birth date',
+    'SIMILAR_CHILD_HEAD': 'Head of household',
+    'SIMILAR_CHILD_OPEN': 'Yes, open this child',
+    'SIMILAR_CHILD_NEW': 'No, save as a new child',
   };
 
   static LocalizationsDelegate<AppLocalizations> getDelegate(

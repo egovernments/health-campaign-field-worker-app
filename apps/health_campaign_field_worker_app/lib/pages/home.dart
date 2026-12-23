@@ -87,6 +87,7 @@ import '../widgets/download_progress/download_spinner_content.dart';
 import '../widgets/face_auth/face_auth_session_card.dart';
 import '../widgets/h_f_referral/evaluation_facility.dart';
 import '../widgets/h_f_referral/project_cycles.dart';
+import '../widgets/home/list_status_cards.dart';
 import '../widgets/header/back_navigation_help_header.dart';
 import '../widgets/home/home_item_card.dart';
 import '../widgets/inventory/custom_facility_widgets.dart';
@@ -1947,6 +1948,7 @@ class _HomePageState extends LocalizedState<HomePage> {
                       showcaseFor: showcaseKeys.toSet().toList(),
                     ),
                   ),
+                  if (!skipProgressBar) const ListStatusCards(),
                   if (kFaceAuthEnabled &&
                       context.loggedInUserRoles.any((role) =>
                           role.code == RolesType.distributor.toValue()))

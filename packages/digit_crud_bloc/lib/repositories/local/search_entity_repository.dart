@@ -5,6 +5,7 @@ import 'package:digit_data_model/data_model.dart';
 import 'package:drift/drift.dart' hide OrderBy;
 import 'package:flutter/foundation.dart';
 
+import '../../utils/name_match.dart';
 import '../../utils/utils.dart';
 import '../helpers/hydration_helper.dart';
 import '../helpers/multi_table_filter_resolver.dart';
@@ -184,60 +185,18 @@ class SearchEntityRepository extends LocalRepository {
 
     final queriedModels = <String>{};
     final modelToResults = <String, List<Map<String, dynamic>>>{};
-    var totalCount = 0;
 
-    // Step 1: Build SQL-level subquery constraints for cross-table filters.
-    final filterResolver = MultiTableFilterResolver(
-      sql: sql,
+    // Steps 1 and 2: the rows of the primary table.
+    final (primaryResults, totalCount) = await _searchPrimaryTable(
+      filters: await _openKeptRecord(filters),
       relationshipGraph: relationshipGraph,
-    );
-
-    final constraints =
-        await filterResolver.buildCrossTableConstraintExpressions(
-      filters: filters,
+      select: select,
       primaryTable: primaryTable,
       primaryKeyField: primaryKeyField,
       filterLogic: filterLogic,
-    );
-
-    final primaryFilters = constraints.primaryTableFilters;
-    var crossTableConstraints = constraints.crossTableConstraints;
-
-    if (filterLogic == MultiTableFilterLogic.or &&
-        crossTableConstraints.length > 1) {
-      crossTableConstraints = [
-        crossTableConstraints.reduce((a, b) => a | b)
-      ];
-    }
-
-    if (primaryFilters.isEmpty && crossTableConstraints.isEmpty) {
-      throw ArgumentError('No applicable filters for primary table query.');
-    }
-
-    // Step 2: Primary table query (data + count)
-    final primaryResults = await QueryBuilder.queryRawTable(
-      sql: sql,
-      table: primaryTable,
-      filters: primaryFilters,
-      select: select,
       pagination: pagination,
-      isPrimaryTable: true,
-      // Only fire a SELECT COUNT(*) when the caller actually needs the total
-      // for pagination. Without pagination we already fetch every matching
-      // row, so `results.length` is the correct total — and the extra COUNT
-      // was blocking the whole search behind write-lock contention with the
-      // background sync isolate (measured at ~1.1s per warm search entry).
-      onCountFetched: pagination != null
-          ? (count) {
-              totalCount = count;
-            }
-          : null,
       orderBy: orderBy,
-      extraConstraints: crossTableConstraints,
     );
-    if (pagination == null) {
-      totalCount = primaryResults.length;
-    }
 
     // Step 3: Hydrate primary table results with nested data
     final hydratedPrimary = await HydrationHelper.hydrateRawRows(
@@ -269,6 +228,261 @@ class SearchEntityRepository extends LocalRepository {
 
     return (groupedResults, totalCount);
   }
+
+  /// The rows of the primary table for one page, and the total count.
+  Future<(List<Map<String, dynamic>>, int)> _searchPrimaryTable({
+    required List<SearchFilter> filters,
+    required Map<String, List<RelationshipMapping>> relationshipGraph,
+    required List<String> select,
+    required String primaryTable,
+    required String primaryKeyField,
+    required MultiTableFilterLogic filterLogic,
+    required PaginationParams? pagination,
+    required SearchOrderBy? orderBy,
+  }) async {
+    final similarIndex =
+        filters.indexWhere((f) => f.operator == containsAllOrSimilarOperator);
+    if (similarIndex >= 0) {
+      return _searchWithSimilarNames(
+        filters: filters,
+        nameIndex: similarIndex,
+        relationshipGraph: relationshipGraph,
+        select: select,
+        primaryTable: primaryTable,
+        primaryKeyField: primaryKeyField,
+        filterLogic: filterLogic,
+        pagination: pagination,
+        orderBy: orderBy,
+      );
+    }
+
+    // Step 1: Build SQL-level subquery constraints for cross-table filters.
+    final filterResolver = MultiTableFilterResolver(
+      sql: sql,
+      relationshipGraph: relationshipGraph,
+    );
+
+    final constraints =
+        await filterResolver.buildCrossTableConstraintExpressions(
+      filters: filters,
+      primaryTable: primaryTable,
+      primaryKeyField: primaryKeyField,
+      filterLogic: filterLogic,
+    );
+
+    final primaryFilters = constraints.primaryTableFilters;
+    var crossTableConstraints = constraints.crossTableConstraints;
+
+    if (filterLogic == MultiTableFilterLogic.or &&
+        crossTableConstraints.length > 1) {
+      crossTableConstraints = [
+        crossTableConstraints.reduce((a, b) => a | b)
+      ];
+    }
+
+    if (primaryFilters.isEmpty && crossTableConstraints.isEmpty) {
+      throw ArgumentError('No applicable filters for primary table query.');
+    }
+
+    // Step 2: Primary table query (data + count)
+    var totalCount = 0;
+    final primaryResults = await QueryBuilder.queryRawTable(
+      sql: sql,
+      table: primaryTable,
+      filters: primaryFilters,
+      select: select,
+      pagination: pagination,
+      isPrimaryTable: true,
+      // Only fire a SELECT COUNT(*) when the caller actually needs the total
+      // for pagination. Without pagination we already fetch every matching
+      // row, so `results.length` is the correct total — and the extra COUNT
+      // was blocking the whole search behind write-lock contention with the
+      // background sync isolate (measured at ~1.1s per warm search entry).
+      onCountFetched: pagination != null
+          ? (count) {
+              totalCount = count;
+            }
+          : null,
+      orderBy: orderBy,
+      extraConstraints: crossTableConstraints,
+    );
+    if (pagination == null) {
+      totalCount = primaryResults.length;
+    }
+    return (primaryResults, totalCount);
+  }
+
+  static const int _maxSimilar = 5;
+  static const int _maxSimilarTries = 40;
+
+  /// See [containsAllOrSimilarOperator].
+  Future<(List<Map<String, dynamic>>, int)> _searchWithSimilarNames({
+    required List<SearchFilter> filters,
+    required int nameIndex,
+    required Map<String, List<RelationshipMapping>> relationshipGraph,
+    required List<String> select,
+    required String primaryTable,
+    required String primaryKeyField,
+    required MultiTableFilterLogic filterLogic,
+    required PaginationParams? pagination,
+    required SearchOrderBy? orderBy,
+  }) async {
+    final name = filters[nameIndex];
+    Future<(List<Map<String, dynamic>>, int)> searchWith(
+      SearchFilter nameFilter, {
+      bool one = false,
+    }) =>
+        _searchPrimaryTable(
+          filters: [...filters]..[nameIndex] = nameFilter,
+          relationshipGraph: relationshipGraph,
+          select: select,
+          primaryTable: primaryTable,
+          primaryKeyField: primaryKeyField,
+          filterLogic: filterLogic,
+          pagination: one ? null : pagination,
+          orderBy: one ? null : orderBy,
+        );
+
+    final (rows, total) = await searchWith(name.copyWith(operator: 'containsAll'));
+    final offset = pagination?.offset ?? 0;
+    final isLastPage = pagination == null || offset + pagination.limit >= total;
+    // An offset behind the last exact row asks for a page that does not exist.
+    if (!isLastPage || (offset > 0 && offset >= total)) return (rows, total);
+
+    final keySnake = QueryBuilder.camelToSnake(primaryKeyField);
+    final shown = rows.map((row) => row[keySnake]).toSet();
+    final similar = <Map<String, dynamic>>[];
+    for (final owner in await _similarNames(name)) {
+      final (found, _) = await searchWith(
+        SearchFilter(
+          root: name.root,
+          field: _nameOwnerField(name.root),
+          operator: 'equals',
+          value: owner,
+        ),
+        one: true,
+      );
+      similar.addAll(found.where((row) => shown.add(row[keySnake])));
+      if (similar.length >= _maxSimilar) break;
+    }
+    final added = similar.take(_maxSimilar).toList();
+    return ([...rows, ...added], total + added.length);
+  }
+
+  String _nameOwnerField(String table) =>
+      table == 'name' ? 'individualClientReferenceId' : 'clientReferenceId';
+
+  /// Owners of names like the value of [filter], best match first. Names that
+  /// contain the value are left out, because `containsAll` finds them.
+  Future<List<String>> _similarNames(SearchFilter filter) async {
+    final searched = nameKey(filter.value?.toString());
+    if (searched.isEmpty) return const [];
+    final parts =
+        filter.value.toString().trim().toLowerCase().split(RegExp(r'\s+'));
+    final searchedFields =
+        filter.field.split(',').map((f) => f.trim()).where((f) => f.isNotEmpty);
+    final columns = {
+      ...searchedFields,
+      // The first name and the family name can be in the wrong field.
+      if (filter.root == 'name') ...['givenName', 'familyName'],
+    };
+    final ownerField = _nameOwnerField(filter.root);
+
+    final names = await QueryBuilder.queryRawTable(
+      sql: sql,
+      table: filter.root,
+      filters: const [],
+      select: const [],
+      selectColumns: [ownerField, ...columns],
+    );
+    final scores = <String, double>{};
+    for (final row in names) {
+      String textOf(Iterable<String> fields) => fields
+          .map((f) => row[QueryBuilder.camelToSnake(f)])
+          .whereType<String>()
+          .join(' ');
+      final owner = row[QueryBuilder.camelToSnake(ownerField)];
+      final exactText = textOf(searchedFields).toLowerCase();
+      if (owner is! String || parts.every(exactText.contains)) continue;
+      final score = nameScore(searched, nameKey(textOf(columns)));
+      if (score > 0) scores[owner] = score;
+    }
+    final owners = scores.keys.toList()
+      ..sort((a, b) {
+        final byScore = scores[b]!.compareTo(scores[a]!);
+        return byScore != 0 ? byScore : a.compareTo(b);
+      });
+    return owners.take(_maxSimilarTries).toList();
+  }
+
+  /// The card of a merged child must open the child that was kept. A search for
+  /// the card or the id of a merged child becomes a search for the kept child.
+  Future<List<SearchFilter>> _openKeptRecord(List<SearchFilter> filters) async {
+    for (final filter in filters) {
+      final isTag = filter.root == 'projectBeneficiary' && filter.field == 'tag';
+      final isId = filter.root == 'identifier' && filter.field == 'identifierId';
+      final value = filter.value?.toString().trim() ?? '';
+      if (!(isTag || isId) || value.isEmpty) continue;
+
+      final owners = await _rows(filter.root, filter.field, value);
+      final ownerField =
+          isTag ? 'beneficiary_client_reference_id' : 'individual_client_reference_id';
+      for (final owner in owners.map((row) => row[ownerField]).whereType<String>()) {
+        final kept = await _keptRecord(owner);
+        if (kept == owner) continue;
+        return [
+          ...filters.where((f) => f.root != filter.root || f.field == 'projectId'),
+          SearchFilter(
+            root: isTag ? 'projectBeneficiary' : 'individual',
+            field: isTag ? 'beneficiaryClientReferenceId' : 'clientReferenceId',
+            operator: 'equals',
+            value: kept,
+          ),
+        ];
+      }
+    }
+    return filters;
+  }
+
+  /// Follows the merges from one individual to the one that was kept at the end.
+  Future<String> _keptRecord(String individualRef) async {
+    final seen = <String>{individualRef};
+    var current = individualRef;
+    while (true) {
+      final members =
+          await _rows('householdMember', 'individualClientReferenceId', current);
+      final next = members.map(_mergedInto).whereType<String>().firstOrNull;
+      if (next == null || !seen.add(next)) return current;
+      current = next;
+    }
+  }
+
+  static String? _mergedInto(Map<String, dynamic> row) {
+    final extra = row['additional_fields'];
+    final fields = extra is Map ? extra['fields'] : null;
+    if (fields is! List) return null;
+    for (final field in fields) {
+      if (field is Map && field['key'] == QueryBuilder.mergedIntoKey) {
+        return field['value']?.toString();
+      }
+    }
+    return null;
+  }
+
+  Future<List<Map<String, dynamic>>> _rows(
+    String table,
+    String field,
+    String value,
+  ) =>
+      QueryBuilder.queryRawTable(
+        sql: sql,
+        table: table,
+        filters: [
+          SearchFilter(root: table, field: field, operator: 'equals', value: value),
+        ],
+        select: const [],
+        includeMerged: true,
+      );
 
   /// Builds the combined filter list for the primary table query.
   // ignore: unused_element

@@ -36,6 +36,7 @@ import 'data/repositories/remote/localization.dart';
 import 'data/repositories/remote/mdms.dart';
 import 'data/repositories/remote/notification_token.dart';
 import 'executors/stock_balance_executor.dart';
+import 'executors/check_similar_child_executor.dart';
 import 'executors/update_identifier_status_executor.dart';
 import 'executors/navigate_to_downsync_executor.dart';
 import 'executors/load_unique_id_pool_executor.dart';
@@ -79,6 +80,10 @@ class MainApplicationState extends State<MainApplication>
     ActionHandler.registry.register(
       'UPDATE_STOCK_BALANCE',
       StockBalanceExecutor(),
+    );
+    ActionHandler.registry.register(
+      'CHECK_SIMILAR_CHILD',
+      CheckSimilarChildExecutor(),
     );
     ActionHandler.registry.register(
       'UPDATE_IDENTIFIER_STATUS',
