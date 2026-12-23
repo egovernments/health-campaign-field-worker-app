@@ -20,3 +20,4 @@ export 'repositories/helpers/relationship_graph_helper.dart';
 
 // Utils
 export 'utils/utils.dart';
+export 'utils/similar_children.dart';

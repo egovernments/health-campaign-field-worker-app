@@ -73,6 +73,13 @@ class AppLocalizations {
     'HOME_REFUSED_EDIT_ACTION':
         'Open the record, look at the new values, and make the change again if you still need it.',
     'HOME_REFUSED_EDIT_BUTTON': 'OK',
+    'SIMILAR_CHILD_TITLE': 'Is it one of these children?',
+    'SIMILAR_CHILD_DESCRIPTION':
+        'This village already has a child with a similar name and age. Ask the family before you continue.',
+    'SIMILAR_CHILD_BIRTH_DATE': 'Birth date',
+    'SIMILAR_CHILD_HEAD': 'Head of household',
+    'SIMILAR_CHILD_OPEN': 'Yes, open this child',
+    'SIMILAR_CHILD_NEW': 'No, save as a new child',
   };
 
   static LocalizationsDelegate<AppLocalizations> getDelegate(

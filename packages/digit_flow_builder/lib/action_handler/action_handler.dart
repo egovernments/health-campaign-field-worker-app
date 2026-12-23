@@ -90,6 +90,10 @@ class ActionHandler {
 
   static final ActionExecutorRegistry _registry = ActionExecutorRegistry();
 
+  /// An executor sets this key to `true` in the context data that it returns to
+  /// skip the actions after it, for example when the worker cancels a save.
+  static const String stopKey = '_stopActions';
+
   /// Get the registry for external configuration
   static ActionExecutorRegistry get registry => _registry;
 
@@ -272,6 +276,7 @@ class ActionHandler {
                     screenKey: screenKey,
                   );
               contextData = await execute(action, context, contextData);
+              if (contextData[stopKey] == true) return contextData;
             }
             break; // Execute only the first matching condition in this group
           }
@@ -284,6 +289,7 @@ class ActionHandler {
           screenKey: screenKey,
         );
         contextData = await execute(action, context, contextData);
+        if (contextData[stopKey] == true) return contextData;
         i++;
       }
     }

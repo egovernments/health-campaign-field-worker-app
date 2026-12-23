@@ -1,5 +1,6 @@
 ## Unreleased
 
+* Asks before the save of a new child if the village already has a similar child. The flow needs the action `CHECK_SIMILAR_CHILD` before `UPDATE_IDENTIFIER_STATUS`
 * Shows a card on the home page if the list of children is from before the current cycle
 * Gets the changes of the downloaded villages after a sync and when the home page opens, at most each 15 minutes
 * Shows a card if HCM did not save an edit because the record was changed first

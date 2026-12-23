@@ -5,6 +5,7 @@ const attendance = Attendance();
 const login = Login();
 const forgotPassword = ForgotPassword();
 const home = Home();
+const similarChild = SimilarChildTexts();
 const beneficiaryId = BeneficiaryID();
 const dataShare = DataShare();
 const acknowledgementSuccess = AcknowledgementSuccess();
@@ -1786,4 +1787,15 @@ class NewSettlement {
   String get addAction => 'MISSED_PLACE_ADD_ACTION';
 
   String get savedToast => 'MISSED_PLACE_SAVED_TOAST';
+}
+
+class SimilarChildTexts {
+  const SimilarChildTexts();
+
+  String get title => 'SIMILAR_CHILD_TITLE';
+  String get description => 'SIMILAR_CHILD_DESCRIPTION';
+  String get birthDate => 'SIMILAR_CHILD_BIRTH_DATE';
+  String get head => 'SIMILAR_CHILD_HEAD';
+  String get open => 'SIMILAR_CHILD_OPEN';
+  String get newChild => 'SIMILAR_CHILD_NEW';
 }
