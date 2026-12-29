@@ -71,6 +71,7 @@ void main() {
       'identify:user-1',
       'capture:app_started',
       'reset',
+      'register',
       'stop',
     ]);
   });

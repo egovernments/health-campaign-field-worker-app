@@ -29,7 +29,7 @@ TelemetryRouteObserver: route changes ──▶ ScreenTracker
 |---|---|---|---|
 | `DigitTelemetry` | yes | The only API: setup (`initialize`, `start`, `stop`, `isEnabled`, `setSuperProperties`, `appPolicy`), user (`identify`, `reset`), where the user is (`moduleOpened`, `routeObserver`), events (`actionTapped`, `track`). Never throws. | Hold logic or state; it hands each call to the class below. |
 | `ScreenTracker` | no | Knows the open module and its policy, the screen on top and its params, time on screen (paused in background); one step per frame; sends `$screen`, `navigated`, `action` after the policy check. | Talk to the tool, filter personal data, know about login. |
-| `TelemetrySender` | no | Sends: on/off, remembers the user and common properties until `start`, drops personal-looking keys and unsupported values, catches every provider error. | Know about screens, modules or rules. |
+| `TelemetrySender` | no | Sends: on/off, remembers the user and common properties until `start` (and sets the common ones again after `reset`), drops personal-looking keys and unsupported values, catches every provider error. | Know about screens, modules or rules. |
 | `TelemetryRouteObserver` | no (`TelemetryRoute`, `TelemetryRouteResolver` are) | Turns push / pop / replace into "screen shown" / "home shown". | Name screens (the app's resolver does). |
 | `TrackingPolicy` | yes | What may be sent: modules, screens (with `*`), capabilities (`SCREENS`, `NAVIGATION`, `BACK_NAVIGATION`, `TIME_ON_SCREEN`; APP only: `CONNECTIVITY`), `screenContext`. Built from JSON; `forModule` reads one module's `analytics` block (whole module on or off, no screen filter); `fromJson` builds the APP rules (with a screen filter). | Send anything. |
 | `TelemetryEvents` | yes | Every event name and property key (`navigated`, `action`, `app_started`, `module`, `screen`, …). | Contain behaviour. |
@@ -58,8 +58,11 @@ navigatorObservers: () => [
 // When a module opens: its flow config's `analytics` block decides.
 DigitTelemetry.instance.moduleOpened('AEFI', moduleData);
 
-// Login / logout.
+// Login / logout. Super properties stay on events after logout, except
+// those of the user's session, set with clearOnReset.
 DigitTelemetry.instance.identify(userUuid, properties: {'roles': roles});
+await DigitTelemetry.instance.setSuperProperties(
+    {'campaign_number': number}, clearOnReset: true);
 DigitTelemetry.instance.reset();
 
 // A tap in code, and an app-level event.

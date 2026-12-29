@@ -109,4 +109,82 @@ void main() {
     await telemetry.start();
     expect(provider.calls, ['start', 'stop', 'start']);
   });
+
+  group('reset (logout)', () {
+    test('super properties are set again right after it', () async {
+      final provider = _RecordingProvider();
+      final telemetry = TelemetrySender(provider);
+      await telemetry.setSuperProperties({'tenant_id': 'qa', 'app_env': 'QA'});
+      await telemetry.start();
+      await telemetry.identify('user-1');
+      await telemetry.setSuperProperties({'connectivity': 'online'});
+
+      await telemetry.reset();
+
+      expect(provider.calls.sublist(provider.calls.length - 2),
+          ['reset', 'register']);
+      expect(provider.lastProperties,
+          {'tenant_id': 'qa', 'app_env': 'QA', 'connectivity': 'online'});
+    });
+
+    test('properties set with clearOnReset are forgotten', () async {
+      final provider = _RecordingProvider();
+      final telemetry = TelemetrySender(provider);
+      await telemetry.setSuperProperties({'tenant_id': 'qa'});
+      await telemetry.start();
+      await telemetry.setSuperProperties(
+          {'campaign_number': 'C-1', 'campaign_type': 'POLIO'},
+          clearOnReset: true);
+
+      await telemetry.reset();
+      expect(provider.lastProperties, {'tenant_id': 'qa'});
+
+      // A second logout without a new campaign still has no campaign.
+      await telemetry.reset();
+      expect(provider.lastProperties, {'tenant_id': 'qa'});
+    });
+
+    test('a key set again without clearOnReset is kept', () async {
+      final provider = _RecordingProvider();
+      final telemetry = TelemetrySender(provider);
+      await telemetry.start();
+      await telemetry.setSuperProperties({'tenant_id': 'old'},
+          clearOnReset: true);
+      await telemetry.setSuperProperties({'tenant_id': 'qa'});
+
+      await telemetry.reset();
+      expect(provider.lastProperties, {'tenant_id': 'qa'});
+    });
+
+    test('nothing is registered when there are no super properties', () async {
+      final provider = _RecordingProvider();
+      final telemetry = TelemetrySender(provider);
+      await telemetry.start();
+      await telemetry.reset();
+      expect(provider.calls, ['start', 'reset']);
+    });
+
+    test('while stopped, nothing is sent; kept properties apply on start',
+        () async {
+      final provider = _RecordingProvider();
+      final telemetry = TelemetrySender(provider);
+      await telemetry.setSuperProperties({'tenant_id': 'qa'});
+      await telemetry.setSuperProperties({'campaign_number': 'C-1'},
+          clearOnReset: true);
+
+      await telemetry.reset();
+      expect(provider.calls, isEmpty);
+
+      await telemetry.start();
+      expect(provider.calls, ['start', 'register']);
+      expect(provider.lastProperties, {'tenant_id': 'qa'});
+    });
+
+    test('provider errors never reach the caller', () async {
+      final telemetry = TelemetrySender(_RecordingProvider(failing: true));
+      await telemetry.setSuperProperties({'tenant_id': 'qa'});
+      await telemetry.start();
+      await expectLater(telemetry.reset(), completes);
+    });
+  });
 }

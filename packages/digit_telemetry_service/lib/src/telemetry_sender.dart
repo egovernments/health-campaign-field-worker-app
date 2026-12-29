@@ -14,6 +14,8 @@ import 'telemetry_provider.dart';
 /// Rules every caller relies on:
 /// - Calls made while stopped are dropped, except [identify] and
 ///   [setSuperProperties], which are remembered and applied on [start].
+/// - Super properties outlive [reset] (logout), except those set with
+///   `clearOnReset`, which belong to the logged-in user.
 /// - Property values are labels only (module, screen, label key, counts).
 ///   Never pass beneficiary IDs, names, phone numbers or typed form values.
 ///
@@ -31,6 +33,10 @@ class TelemetrySender {
   String? _userId;
   TelemetryProperties? _userProperties;
   final TelemetryProperties _superProperties = {};
+
+  /// Keys of [_superProperties] forgotten at [reset] (set with
+  /// `clearOnReset`).
+  final Set<String> _clearedOnReset = {};
 
   /// Key parts (split on `_`) that mark personal data. A key containing any
   /// of them is never sent, whatever the caller passes.
@@ -107,11 +113,24 @@ class TelemetrySender {
   }
 
   /// Forgets the current user. Called on logout.
+  ///
+  /// Tools such as PostHog also drop every super property on reset, so the
+  /// ones that outlive the user (tenant, app version, device, connectivity)
+  /// are set again right after it. Those set with `clearOnReset` (e.g. the
+  /// campaign) are forgotten; the app sets them again for the next user.
   Future<void> reset() {
     _userId = null;
     _userProperties = null;
+    _clearedOnReset
+      ..forEach(_superProperties.remove)
+      ..clear();
     if (!_enabled) return Future.value();
-    return _safely(_provider.reset);
+    return _safely(() async {
+      await _provider.reset();
+      if (_superProperties.isNotEmpty) {
+        await _provider.register(Map.of(_superProperties));
+      }
+    });
   }
 
   /// Records that [name] is now the screen on top.
@@ -128,9 +147,20 @@ class TelemetrySender {
 
   /// Adds [properties] to every later event, e.g. campaign and tenant.
   /// Keys already set are overwritten; other keys are kept.
-  Future<void> setSuperProperties(TelemetryProperties properties) async {
+  ///
+  /// They outlive [reset] (logout) unless [clearOnReset] is true: use it for
+  /// properties of the logged-in user's session, such as the campaign.
+  Future<void> setSuperProperties(
+    TelemetryProperties properties, {
+    bool clearOnReset = false,
+  }) async {
     final cleaned = clean(properties) ?? const {};
     _superProperties.addAll(cleaned);
+    if (clearOnReset) {
+      _clearedOnReset.addAll(cleaned.keys);
+    } else {
+      _clearedOnReset.removeAll(cleaned.keys);
+    }
     if (!_enabled || cleaned.isEmpty) return;
     await _safely(() => _provider.register(cleaned));
   }

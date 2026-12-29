@@ -91,8 +91,14 @@ class DigitTelemetry {
   /// Adds [properties] to every later event, e.g. tenant and app version.
   /// Keys already set are overwritten; other keys are kept. Kept until
   /// [start] if set before it.
-  Future<void> setSuperProperties(TelemetryProperties properties) =>
-      _sender.setSuperProperties(properties);
+  ///
+  /// They are kept after [reset] (logout) unless [clearOnReset] is true: use
+  /// it for properties of the logged-in user's session, such as the campaign.
+  Future<void> setSuperProperties(
+    TelemetryProperties properties, {
+    bool clearOnReset = false,
+  }) =>
+      _sender.setSuperProperties(properties, clearOnReset: clearOnReset);
 
   /// What may be sent for screens outside any module (login, home,
   /// profile, ...). Off until the app sets it.
@@ -106,7 +112,8 @@ class DigitTelemetry {
   Future<void> identify(String userId, {TelemetryProperties? properties}) =>
       _sender.identify(userId, properties: properties);
 
-  /// Forgets the current user. Called on logout.
+  /// Forgets the current user. Called on logout. Super properties are kept
+  /// on later events, except those set with `clearOnReset`.
   Future<void> reset() => _sender.reset();
 
   // ---- Where the user is ---------------------------------------------------

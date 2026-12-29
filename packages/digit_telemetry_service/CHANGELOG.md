@@ -1,5 +1,7 @@
 ## Unreleased
 
+* **Fix:** common properties (e.g. `tenant_id`, `app_version`, `device_id`, `connectivity`) are kept on events after logout. `reset()` sets them again right after the tool's reset, which (in PostHog) dropped them until the app restarted. New `setSuperProperties(..., clearOnReset: true)` for properties of the user's session (e.g. the campaign), which are dropped at logout instead
+
 * **Breaking (config):** `track` values are upper case, like other enum values in flow configs: `SCREENS`, `NAVIGATION`, `BACK_NAVIGATION`, `TIME_ON_SCREEN` (APP rules only: `CONNECTIVITY`). Lower-case values are no longer read
 * **Breaking (config):** taps no longer need `actions` in `track` (`TrackCapability.actions` removed). A tap is sent when the widget's own config has `"analytics": { "track": true }` and the module's `analytics` block is enabled; a module with no block or `"enabled": false` sends nothing, taps included. APP taps (`actionTapped` from app code) are sent whenever the APP rules track the screen
 * `TrackingPolicy.forModule` ignores a `screens` filter: screens, steps and time on screen are on or off for the whole module. A screen filter is still read by `TrackingPolicy.fromJson` (APP rules). New `TrackingPolicy.tracksScreen`

@@ -2,7 +2,7 @@
 
 Shared context for the telemetry work. Read this first before coding, and update it after every decision.
 
-- **Last updated:** 2026-12-17 (all TEMP force-sample code reverted; `analytics.id` removed everywhere: names come from `fieldName`/`label`/`heading`, page name or `page.field`); 2026-12-16 (module `analytics` block: upper-case `track` values, `actions` removed, no per-screen filter for modules); 2026-12-14 (Home File Complaint card tap `open_file_complaint`); 2026-12-13 (yellow sheet rows switched on: config opt-ins in 7 sample configs + Dart hooks; sheet column I "Tracked by (event)")
+- **Last updated:** 2026-12-20 (logout keeps the common properties: `reset()` sets them again, campaign dropped via `clearOnReset`); 2026-12-18 (PostHog Android pinned to 3.38.0 after an end-to-end check); 2026-12-17 (all TEMP force-sample code reverted; `analytics.id` removed everywhere: names come from `fieldName`/`label`/`heading`, page name or `page.field`); 2026-12-16 (module `analytics` block: upper-case `track` values, `actions` removed, no per-screen filter for modules); 2026-12-14 (Home File Complaint card tap `open_file_complaint`); 2026-12-13 (yellow sheet rows switched on: config opt-ins in 7 sample configs + Dart hooks; sheet column I "Tracked by (event)")
 - **Discussion page (visual version):** https://claude.ai/artifact/CmRkwA4HTzz7sS533o1erh (private to the owner until shared)
 - **Config team guide:** https://claude.ai/artifact/WNuY31xRFqcfNQgEHi2FPq
 - **Requirements:** `UX Metrics - HCM` sheet → **APK Metrics** tab (83 metrics, grouped by the Approach column). Column G **Ready to build?** holds each row's status: Done · Dashboard only · Needs config · Small app change · New app feature · Not app data (local working copy, 2026-12-09)
@@ -356,6 +356,8 @@ Tick each box when coded and verified. ☑️ = coded + unit tests pass, device 
 | 2026-12-17 | **`analytics.id` removed everywhere** (user): an `id` would also need console support. `FlowBuilderEvents` and `FormsEngineEvents` no longer read it (line commented out); tap names are `fieldName` → `label` → `heading` (flow builder), the page name (form page buttons) or `page.field` (form field buttons). All `id`s deleted from the sample `.dart` configs and the polio MDMS JSON (household + stock); Save result `save_id` dropped from the design. New names, e.g. `apply_search_filter` → `saveFilter`, `download_beneficiary_id` → `saveFilter` / `saveFilter2`, `add_member` → `beneficiaryDetails`, `household_gps` → `beneficiaryLocation.latLng`, `insufficient_stock_ok` → `closePopUp`, `file_complaint` → `fileComplaint`, Manage stock cards → their label/heading keys. Same-name taps are told apart by `module` + `screen` (sent with every tap). UX sheet column I and the sign-off page still use the old names |
 | 2026-12-17 | Form page buttons: the log above says **B1** (2026-11-30), but the forms-engine hook (**B2**) was built on 2026-12-07 (`55227cc39`) and is what the configs use (page-level `analytics` blocks). Section 3.2 and the button table now say B2; B1 kept as history |
 | 2026-12-17 | All TEMP code reverted (user): `_kForceSamplePolioEnumeration` (home.dart) and `_kTempForceSampleModules` (flow_navigation_utils.dart). Device tests inside HOUSEHOLDSTRATEGY, STOCK, COMPLAINTS and MISSEDCHILDREN now need the `analytics` blocks in the server FormConfigs |
+| 2026-12-18 | **PostHog Android pinned to 3.38.0** (`android/build.gradle`, user). 3.14.1 sent events from an earlier session only once at setup, so they waited for an online restart. 3.36.1 loads them into the live queue and 3.38.0 flushes it when the network returns. 3.38.1+ adds `maxRetries = 3`: after 4 network-error failures (e.g. Wi-Fi without internet) it deletes the whole queue, so not 3.38.2. 3.39.0+ needs Kotlin 2.1 / AGP 8.9. Verified end to end on the emulator (offline previous session, broken DNS, logout/login; 58 events, no duplicates) |
+| 2026-12-20 | **Logout keeps the common properties** (user, option B). `TelemetrySender.reset()` registers the remembered super properties again right after the provider's reset. New `setSuperProperties(..., clearOnReset: true)`: the campaign (`project.dart`) is dropped at logout and set again when the next user picks a project. Golden file regenerated: +1 `register` after `reset` (+2 APP taps pending since 2026-12-16) |
 ---
 
 ## 6. Open questions
@@ -369,7 +371,7 @@ Tick each box when coded and verified. ☑️ = coded + unit tests pass, device 
 - 🔍 Do pre-login anonymous screens join the user after `identify`? (test on our PostHog server)
 - 🔍 Does the server FormConfig schema accept the extra `analytics` key, and does the admin console keep unknown keys on save?
 - ✅ ~~No campaign/project property is sent yet (charts split by tenant, not campaign)~~ — 2026-12-10: `campaign_number` + `campaign_type` on every event (see decisions)
-- 🔍 Does PostHog `reset()` at logout clear the registered common properties (`tenant_id`, `app_env`, `app_version`, `device_id`, `connectivity`) until app restart? Check on PostHog: events after a logout without `tenant_id`
+- ✅ ~~Does PostHog `reset()` at logout clear the registered common properties (`tenant_id`, `app_env`, `app_version`, `device_id`, `connectivity`) until app restart?~~ **Yes** (seen on PostHog 2026-12-18, on both 3.14.1 and 3.38.0). Fixed 2026-12-20, see decisions log
 
 ---
 

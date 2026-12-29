@@ -199,9 +199,9 @@ class ProjectBloc extends Bloc<ProjectEvent, ProjectState> {
   }
 
   /// Keeps the selected campaign's number and type on every telemetry
-  /// event. Init clears the selection first (login, app restart), so the
-  /// properties are set again after a logout; switching campaign overwrites
-  /// them.
+  /// event. They are dropped at logout (`clearOnReset`); init clears the
+  /// selection first (login, app restart), so they are set again for the
+  /// next user; switching campaign overwrites them.
   @override
   void onChange(Change<ProjectState> change) {
     super.onChange(change);
@@ -209,8 +209,10 @@ class ProjectBloc extends Bloc<ProjectEvent, ProjectState> {
     if (next == null || next.id == change.currentState.selectedProject?.id) {
       return;
     }
-    DigitTelemetry.instance
-        .setSuperProperties(TelemetrySetup.campaignProperties(next));
+    DigitTelemetry.instance.setSuperProperties(
+      TelemetrySetup.campaignProperties(next),
+      clearOnReset: true,
+    );
   }
 
   FutureOr<void> _handleProjectInit(
