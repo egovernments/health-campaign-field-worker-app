@@ -1,7 +1,7 @@
 # Move the transformer config to MDMS
 
 **Date:** 2026-12-29
-**Status:** The schema and all 39 records are in QA MDMS. The app code reads them. Not tested on a device yet
+**Status:** The schema and all 39 records are in QA MDMS. The app code reads them. Key order issue fixed (section 4). The fix is not tested on a device yet
 
 ## 1. Summary
 
@@ -87,6 +87,20 @@ The app must not continue without mappings, because submitted forms would not be
 
 Form submits and offline work make no API calls for the config.
 
+### Key order
+
+MDMS does not keep the order of the keys in a record. It returns them shortest first, then alphabetically.
+
+- **Issue:** the mapper created a record's ID only when it reached `clientReferenceId`. In MDMS order, a `__ref:` to that ID often came first and failed with `Reference not found`. No record was created for 15 of the 39 configs, including registration, delivery and complaints.
+- **Fix (2026-12-30):** `FormEntityMapper` creates the IDs of all records before it maps any field. It then creates the ID of each nested object or list item before mapping that block's fields, at any depth. The MDMS records did not change.
+
+**Rules for a `__ref:Name.clientReferenceId` in new configs**
+
+- The order of keys and models does not matter.
+- The target's `clientReferenceId` must be exactly `__generate:uuid`.
+- It can point to its own block, any block around it, or the main ID of any record in the same config.
+- The ID of a nested object or list item can't be used outside that block. The save fails with `Reference not found`.
+
 ## 5. File changes
 
 `<app>` is `apps/health_campaign_field_worker_app` and `<builder>` is `packages/digit_flow_builder`.
@@ -99,6 +113,7 @@ Form submits and offline work make no API calls for the config.
 | `<app>/lib/utils/transformer_config_store.dart` | Downloads, checks, saves and loads the config. |
 | `<app>/lib/sampleJsonConfigs/mdms_jsons_files/transformer_config.json` | All 39 configs in one file, used by tests and to compare with MDMS. Not bundled in the APK |
 | Tests for the registry and the store | See section 8 |
+| `<app>/test/utils/transformer_key_order_test.dart` | Checks that every config works in any key order |
 
 ### Modified
 
@@ -107,6 +122,7 @@ Form submits and offline work make no API calls for the config.
 | `<builder>/lib/action_handler/executors/transformer_executor.dart` | Read from the registry |
 | `<builder>/lib/action_handler/executors/reverse_transformer_executor.dart` | Read from the registry |
 | `<builder>/lib/flow_builder.dart` | Export the registry |
+| `packages/digit_data_converter/lib/src/transformer_service.dart` | Create the IDs of each block before mapping it, so key order does not matter |
 | `<app>/lib/models/entities/mdms_master_enums.dart` | Add the `TransformerConfig` master |
 | `<app>/lib/models/entities/mdms_master_enums.mapper.dart` | Regenerated |
 | `<app>/lib/blocs/project/project.dart` | Download at project selection, and at startup when no copy is saved |
@@ -144,11 +160,12 @@ Form submits and offline work make no API calls for the config.
 2. Done: make the app changes and delete the Dart file.
 3. Done: create the schema and the 39 records in MDMS on QA.
 4. Done: change `transformer_config_store.dart` and its tests to read the 39 records.
-5. **Next:** test on a device against QA.
-6. Create the schema and the 39 records for every tenant on every other environment.
-7. Release the APK.
+5. Done: make the mapper independent of key order.
+6. **Next:** test on a device against QA.
+7. Create the schema and the 39 records for every tenant on every other environment.
+8. Release the APK.
 
-**Step 6 must finish before step 7.** Without any records, users of the new APK cannot get past project selection.
+**Step 7 must finish before step 8.** Without any records, users of the new APK cannot get past project selection.
 
 ## 7. Risks
 
@@ -172,6 +189,9 @@ A new APK is still needed for a new `__` instruction (such as `__context:` or `_
 - An invalid record is rejected.
 - A failed download does not overwrite the saved copy.
 - The saved copy loads at startup.
+- All 39 configs save the same records in the original, MDMS and reversed key order, and prefill the same form in MDMS order.
+- Made-up nested configs, up to 4 levels deep, use the right ID in any key order.
+- An ID of a nested block can't be used outside it.
 - `flutter analyze` on the changed files, and the existing tests.
 
 **On a device**

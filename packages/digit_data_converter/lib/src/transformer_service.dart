@@ -18,6 +18,23 @@ class FormEntityMapper {
   }) {
     final List<EntityModel> entities = [];
     usedPaths.clear();
+    generatedValues.clear();
+
+    // Create the IDs of all records before mapping any field, so a `__ref:`
+    // finds its ID in any key order (MDMS doesn't keep the order).
+    modelsConfig.forEach((modelName, modelConfig) {
+      final listSourcePath = modelConfig['listSource'] as String?;
+      if (listSourcePath == null) {
+        _createBlockId(modelName, modelConfig['mappings']);
+        return;
+      }
+      final listData =
+          getValueFromMapping(listSourcePath, formValues, modelName, context);
+      if (listData is! List) return;
+      for (int i = modelConfig['skipFirst'] ?? 0; i < listData.length; i++) {
+        _createBlockId(_blockKey(modelName, i), modelConfig['mappings']);
+      }
+    });
 
     modelsConfig.forEach((modelName, modelConfig) {
       try {
@@ -119,7 +136,12 @@ class FormEntityMapper {
     final Set<String> existingModelTypes =
         existingModels.map((model) => model.runtimeType.toString()).toSet();
 
+    generatedValues.clear();
     prepopulateGeneratedValuesFromExisting(existingModels, modelsConfig);
+    modelsConfig.forEach((modelName, modelConfig) {
+      if (existingModelTypes.contains(modelName)) return;
+      _createBlockId(modelName, modelConfig['mappings']);
+    });
     usedPaths.clear();
 
     // Update existing models if config exists, else keep unchanged
@@ -193,6 +215,43 @@ class FormEntityMapper {
     }
 
     return updatedModels;
+  }
+
+  /// The key of a block's ID in [generatedValues]: its name, plus the item
+  /// number when the record is made from a list (e.g. `TaskModel_1`).
+  String _blockKey(String name, int? listItemIndex) =>
+      listItemIndex != null ? '${name}_$listItemIndex' : name;
+
+  /// Whether a field is the block's own generated ID, which [_createBlockId]
+  /// has already created. Other `__generate:uuid` fields get a new ID when
+  /// mapped.
+  bool _isGeneratedBlockId(String targetKey, dynamic sourcePath) =>
+      targetKey == 'clientReferenceId' && sourcePath == '__generate:uuid';
+
+  /// Creates the ID of a block (a record, nested object or list item) before
+  /// its fields are mapped, so they can use it in any order. Does nothing when
+  /// the block has no generated `clientReferenceId`.
+  ///
+  /// Returns what [blockKey] held before: the ID of an outer block with the
+  /// same name, or null. Pass it to [_clearBlockId].
+  Map<String, dynamic>? _createBlockId(String blockKey, Map? mappings) {
+    final previousBlockId = generatedValues[blockKey];
+    if (_isGeneratedBlockId(
+        'clientReferenceId', mappings?['clientReferenceId'])) {
+      generatedValues[blockKey] = {'clientReferenceId': IdGen.i.identifier};
+    }
+    return previousBlockId;
+  }
+
+  /// Drops the ID of a nested object or list item once it is mapped, so it
+  /// can't be used outside the block. Puts back [previousBlockId], the value
+  /// that [_createBlockId] returned.
+  void _clearBlockId(String blockKey, Map<String, dynamic>? previousBlockId) {
+    if (previousBlockId == null) {
+      generatedValues.remove(blockKey);
+    } else {
+      generatedValues[blockKey] = previousBlockId;
+    }
   }
 
   void prepopulateGeneratedValuesFromExisting(
@@ -406,8 +465,8 @@ class FormEntityMapper {
     });
 
     // Filter out entries with null or empty string values
-    existingFields.removeWhere((key, value) =>
-        value == null || value.toString().trim().isEmpty);
+    existingFields.removeWhere(
+        (key, value) => value == null || value.toString().trim().isEmpty);
 
     final mergedFields = existingFields.entries
         .map((e) => {'key': e.key, 'value': e.value})
@@ -492,10 +551,16 @@ class FormEntityMapper {
     final mapped = <String, dynamic>{};
     final mappings = modelConfig['mappings'] as Map<String, dynamic>? ?? {};
     final listSourcePath = modelConfig['listSource'] as String?;
+    final blockKey = _blockKey(modelName, listItemIndex);
 
     for (final entry in mappings.entries) {
       final targetKey = entry.key;
       final sourcePath = entry.value;
+
+      if (_isGeneratedBlockId(targetKey, sourcePath)) {
+        mapped[targetKey] = generatedValues[blockKey]!['clientReferenceId'];
+        continue;
+      }
 
       if (targetKey == 'additionalFields' &&
           sourcePath is Map<String, dynamic>) {
@@ -620,6 +685,7 @@ class FormEntityMapper {
   }) {
     final listModelName = sourcePath.split(':').last;
     final listConfig = modelConfig['listMappings']?[listModelName];
+    final blockKey = _blockKey(listModelName, listItemIndex);
 
     if (listConfig == null) {
       throw Exception(
@@ -656,9 +722,15 @@ class FormEntityMapper {
           }
 
           final newItem = <String, dynamic>{};
+          final previousBlockId = _createBlockId(blockKey, mappings);
           for (final entry in mappings.entries) {
             final targetKey = entry.key;
             final sourcePath = entry.value;
+            if (_isGeneratedBlockId(targetKey, sourcePath)) {
+              newItem[targetKey] =
+                  generatedValues[blockKey]!['clientReferenceId'];
+              continue;
+            }
             if (sourcePath is String) {
               // If the mapping path starts with the nestedListSourcePath + '.', resolve relative to the item
               if (sourcePath.startsWith(nestedListSourcePath + '.')) {
@@ -697,6 +769,7 @@ class FormEntityMapper {
               continue;
             }
           }
+          _clearBlockId(blockKey, previousBlockId);
           items.add(newItem);
         }
         return items;
@@ -711,9 +784,14 @@ class FormEntityMapper {
     }
     final mappings = listConfig['mappings'] as Map<String, dynamic>;
     final newItem = <String, dynamic>{};
+    final previousBlockId = _createBlockId(blockKey, mappings);
     for (final entry in mappings.entries) {
       final targetKey = entry.key;
       final sourcePath = entry.value;
+      if (_isGeneratedBlockId(targetKey, sourcePath)) {
+        newItem[targetKey] = generatedValues[blockKey]!['clientReferenceId'];
+        continue;
+      }
       if (targetKey == 'additionalFields' &&
           sourcePath is Map<String, dynamic>) {
         newItem[targetKey] = _mapAdditionalFields(
@@ -722,8 +800,9 @@ class FormEntityMapper {
         continue;
       }
       if (sourcePath is Map<String, dynamic>) {
-        newItem[targetKey] =
-            _mapNestedObject(sourcePath, formValues, targetKey, context);
+        newItem[targetKey] = _mapNestedObject(
+            sourcePath, formValues, targetKey, context,
+            listItemIndex: listItemIndex, listSourcePath: listSourcePath);
         continue;
       }
       if (sourcePath is String && sourcePath.startsWith('list:')) {
@@ -738,6 +817,7 @@ class FormEntityMapper {
       newItem[targetKey] =
           value is DateTime ? value.millisecondsSinceEpoch : value;
     }
+    _clearBlockId(blockKey, previousBlockId);
     return newItem.isNotEmpty ? [newItem] : [];
   }
 
@@ -763,8 +843,8 @@ class FormEntityMapper {
     });
 
     // Remove any entries where value is null or empty string (safety net)
-    fieldsList.removeWhere((f) =>
-        f['value'] == null || f['value'].toString().trim().isEmpty);
+    fieldsList.removeWhere(
+        (f) => f['value'] == null || f['value'].toString().trim().isEmpty);
 
     if (fieldsList.isEmpty) return null;
 
@@ -784,10 +864,19 @@ class FormEntityMapper {
     String? listSourcePath,
   }) {
     final result = <String, dynamic>{};
+    final blockKey = _blockKey(modelName, listItemIndex);
+    final previousBlockId = _createBlockId(blockKey, nestedMappings);
 
     for (final entry in nestedMappings.entries) {
       final targetKey = entry.key;
       final sourcePath = entry.value;
+
+      if (_isGeneratedBlockId(targetKey, sourcePath)) {
+        result[targetKey] = generatedValues[blockKey]!['clientReferenceId'];
+        continue;
+      }
+      // The config of a `list:` field, not a field itself
+      if (nestedMappings.containsValue('list:$targetKey')) continue;
 
       if (targetKey == 'additionalFields' &&
           sourcePath is Map<String, dynamic>) {
@@ -832,6 +921,7 @@ class FormEntityMapper {
           value is DateTime ? value.millisecondsSinceEpoch : value;
     }
 
+    _clearBlockId(blockKey, previousBlockId);
     return result.isNotEmpty ? result : null;
   }
 
@@ -924,14 +1014,7 @@ class FormEntityMapper {
     }
 
     if (instruction == '__generate:uuid' && updateMapping == false) {
-      final uuid = IdGen.i.identifier;
-      // Store with list index suffix if in list context
-      final storageKey = listItemIndex != null
-          ? '${currentModel}_$listItemIndex'
-          : currentModel;
-      generatedValues.putIfAbsent(storageKey, () => {})['clientReferenceId'] =
-          uuid;
-      return uuid;
+      return IdGen.i.identifier;
     }
 
     if (instruction.startsWith('__value:')) {
@@ -1351,8 +1434,8 @@ class FormEntityMapper {
       }
 
       // Filter out entries with null or empty string values
-      mergedFields.removeWhere((f) =>
-          f['value'] == null || f['value'].toString().trim().isEmpty);
+      mergedFields.removeWhere(
+          (f) => f['value'] == null || f['value'].toString().trim().isEmpty);
 
       mergedData['additionalFields'] = {
         'schema': modelName.replaceAll('Model', ''),
