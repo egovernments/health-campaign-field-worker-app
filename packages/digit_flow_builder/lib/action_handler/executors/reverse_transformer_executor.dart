@@ -3,7 +3,6 @@ import 'package:digit_data_model/data_model.dart';
 import 'package:flutter/material.dart';
 
 import '../../blocs/flow_crud_bloc.dart';
-import '../../data/transformer_config.dart';
 import '../../flow_builder.dart';
 import '../../utils/interpolation.dart';
 import '../../utils/utils.dart';
@@ -18,7 +17,7 @@ import 'action_executor.dart';
 /// {
 ///   "actionType": "REVERSE_TRANSFORM",
 ///   "properties": {
-///     "configName": "stock",           // Key in jsonConfig for transformer config
+///     "configName": "stock",           // Entry name in the MDMS transformer config
 ///     "sourceScreenKey": "TEMPLATE::manageStock",  // Optional: screen key to get entities from
 ///     "entityTypes": ["StockModel"],   // Optional: filter specific entity types
 ///     "data": [                        // Optional: specify exact entities via resolved paths
@@ -62,7 +61,7 @@ class ReverseTransformerExecutor extends ActionExecutor {
       }
 
       // Get transformer config
-      final transformerConfig = jsonConfig[configName];
+      final transformerConfig = TransformerConfigRegistry.getByName(configName);
       if (transformerConfig == null) {
         debugPrint('REVERSE_TRANSFORM: Config not found for: $configName');
         return contextData;

@@ -95,6 +95,8 @@ class MasterEnumsMapper extends EnumMapper<MasterEnums> {
         return MasterEnums.formConfig;
       case "ROLES_FOR_MISSED_PLACES":
         return MasterEnums.rolesForMissedPlaces;
+      case "TransformerConfig":
+        return MasterEnums.transformerConfig;
       default:
         throw MapperException.unknownEnumValue(value);
     }
@@ -173,6 +175,8 @@ class MasterEnumsMapper extends EnumMapper<MasterEnums> {
         return "FormConfig";
       case MasterEnums.rolesForMissedPlaces:
         return "ROLES_FOR_MISSED_PLACES";
+      case MasterEnums.transformerConfig:
+        return "TransformerConfig";
     }
   }
 }

@@ -1,9 +1,12 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:digit_data_converter/src/transformer_service.dart';
 import 'package:digit_data_converter/utils/utils.dart';
 import 'package:digit_data_model/data_model.dart';
 import 'package:digit_data_model/data_model.init.dart' as data_model_mappers;
 import 'package:digit_flow_builder/data/digit_data_converter.dart';
-import 'package:digit_flow_builder/data/transformer_config.dart';
+import 'package:digit_flow_builder/data/transformer_config_registry.dart';
 import 'package:digit_flow_builder/utils/conditional_evaluator.dart';
 import 'package:digit_flow_builder/utils/function_registry.dart';
 import 'package:digit_flow_builder/utils/interpolation.dart';
@@ -17,7 +20,7 @@ import 'package:intl/intl.dart';
 /// - the member card `visible` rules in polio_household_strategy.dart,
 ///   evaluated the way the app evaluates them,
 /// - the Vaccinated Elsewhere page and buttons in the same config,
-/// - the save mappings in transformer_config.dart.
+/// - the save mappings in transformer_config.json.
 void main() {
   final now = DateTime.now();
   final day = const Duration(days: 1).inMilliseconds;
@@ -166,6 +169,9 @@ void main() {
   }
 
   setUpAll(() {
+    TransformerConfigRegistry.setConfig(json.decode(File(
+            'lib/sampleJsonConfigs/mdms_jsons_files/transformer_config.json')
+        .readAsStringSync())['configs']);
     // Same start-up steps the app runs (utils.dart:652 and
     // flow_builder_home_page.dart:99): register the model mappers and the
     // model factories the save mapping uses.
@@ -762,7 +768,7 @@ void main() {
     test('form submit uses the vaccinatedElsewhere save mapping', () {
       final configNames = findAll(flows, (m) => m['configName'] == 'vaccinatedElsewhere');
       expect(configNames, isNotEmpty);
-      expect(jsonConfig.containsKey('vaccinatedElsewhere'), isTrue);
+      expect(TransformerConfigRegistry.configs.containsKey('vaccinatedElsewhere'), isTrue);
     });
   });
 
@@ -791,8 +797,8 @@ void main() {
 
     List<EntityModel> save(Map<String, dynamic> page,
         {Map<String, dynamic>? ctx}) {
-      final config = jsonConfig['vaccinatedElsewhere'] as Map<String, dynamic>;
-      return FormEntityMapper(config: jsonConfig).mapFormToEntities(
+      final config = TransformerConfigRegistry.getByName('vaccinatedElsewhere')!;
+      return FormEntityMapper(config: TransformerConfigRegistry.configs).mapFormToEntities(
         formValues: {'vaccinatedElsewhere': page},
         modelsConfig: config['models'] as Map<String, dynamic>,
         // Same keys TransformerExecutor puts in its context map.
@@ -947,8 +953,8 @@ void main() {
   group('Save mapping: polioUnableToDeliverConfig (Absent / Refused)', () {
     List<TaskModel> save(String reason) {
       final config =
-          jsonConfig['polioUnableToDeliverConfig'] as Map<String, dynamic>;
-      return FormEntityMapper(config: jsonConfig)
+          TransformerConfigRegistry.getByName('polioUnableToDeliverConfig')!;
+      return FormEntityMapper(config: TransformerConfigRegistry.configs)
           .mapFormToEntities(
             formValues: {
               'unableToDeliver': {'reason': reason}
@@ -1014,8 +1020,8 @@ void main() {
 
     TaskModel saveWith(String configName, Map<String, dynamic> formValues,
         Map<String, dynamic> ctx) {
-      final config = jsonConfig[configName] as Map<String, dynamic>;
-      return FormEntityMapper(config: jsonConfig)
+      final config = TransformerConfigRegistry.getByName(configName)!;
+      return FormEntityMapper(config: TransformerConfigRegistry.configs)
           .mapFormToEntities(
             formValues: formValues,
             modelsConfig: config['models'] as Map<String, dynamic>,

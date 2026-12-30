@@ -3,9 +3,13 @@
 // const FlowCrudState().copyWith(formData: ...), so a transformer run from a
 // search result card wiped the results and the widget data (search bar, pool
 // count, next beneficiary ID), and Register fell back to a DEFAULT ID.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:digit_flow_builder/action_handler/action_config.dart';
 import 'package:digit_flow_builder/action_handler/executors/transformer_executor.dart';
 import 'package:digit_flow_builder/blocs/flow_crud_bloc.dart';
+import 'package:digit_flow_builder/data/transformer_config_registry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/unique_id_test_support.dart';
@@ -14,6 +18,11 @@ void main() {
   const key = 'searchBeneficiary::A';
 
   setUpAll(setUpUniqueIdFlow);
+  setUpAll(() {
+    TransformerConfigRegistry.setConfig(json.decode(File(
+            'lib/sampleJsonConfigs/mdms_jsons_files/transformer_config.json')
+        .readAsStringSync())['configs']);
+  });
   setUp(() {
     resetRegistry();
     setSingleton();

@@ -49,6 +49,7 @@ import '../../utils/least_level_boundary_singleton.dart';
 import '../../utils/mdms_enum_utils.dart';
 import '../../utils/new_settlement_utils.dart';
 import '../../utils/stock_calculation_utils.dart';
+import '../../utils/transformer_config_store.dart';
 import '../../utils/utils.dart';
 import '../auth/auth.dart';
 import '../push_notification/push_notification.dart';
@@ -237,6 +238,25 @@ class ProjectBloc extends Bloc<ProjectEvent, ProjectState> {
     final selectedProject = await localSecureStore.selectedProject;
     final isProjectSetUpComplete = await localSecureStore
         .isProjectSetUpComplete(selectedProject?.id ?? "noProjectId");
+
+    // A set-up project skips the download, so an app updated from a version
+    // with built-in mappings has none saved. Forms can't be saved without them.
+    if (isProjectSetUpComplete && !TransformerConfigStore.instance.isLoaded) {
+      try {
+        await TransformerConfigStore.instance.download(
+          mdmsRepository,
+          apiEndPoint: envConfig.variables.mdmsApiPath,
+          tenantId: envConfig.variables.tenantId,
+        );
+      } catch (e) {
+        debugPrint('Transformer config download failed: $e');
+        emit(const ProjectState(
+          loading: false,
+          syncError: ProjectSyncErrorType.appConfig,
+        ));
+        return;
+      }
+    }
 
     /*Checks for if device is online and project data downloaded*/
     if (isOnline && !isProjectSetUpComplete) {
@@ -1163,6 +1183,11 @@ class ProjectBloc extends Bloc<ProjectEvent, ProjectState> {
           schemaCode:
               '${ModuleEnums.hcmAdminConsole.toValue()}.${MasterEnums.formConfig.toValue()}',
           filters: {'project': event.model.referenceID},
+        );
+        await TransformerConfigStore.instance.download(
+          mdmsRepository,
+          apiEndPoint: envConfig.variables.mdmsApiPath,
+          tenantId: envConfig.variables.tenantId,
         );
 
         for (final config in formConfigs) {

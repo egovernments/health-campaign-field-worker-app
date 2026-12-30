@@ -74,5 +74,7 @@ enum MasterEnums {
   @MappableValue("FormConfig")
   formConfig,
   @MappableValue("ROLES_FOR_MISSED_PLACES")
-  rolesForMissedPlaces
+  rolesForMissedPlaces,
+  @MappableValue("TransformerConfig")
+  transformerConfig
 }

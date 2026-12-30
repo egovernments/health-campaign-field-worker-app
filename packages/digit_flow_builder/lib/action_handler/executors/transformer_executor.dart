@@ -3,7 +3,6 @@ import 'package:digit_data_model/data_model.dart';
 import 'package:digit_data_model/models/entities/household_type.dart';
 import 'package:flutter/material.dart';
 
-import '../../data/transformer_config.dart';
 import '../../flow_builder.dart';
 import '../../utils/interpolation.dart';
 import '../../utils/utils.dart';
@@ -24,7 +23,7 @@ class TransformerExecutor extends ActionExecutor {
 
     debugPrint('TRANSFORMER: Starting with configName=$configName');
 
-    final configData = jsonConfig[configName];
+    final configData = TransformerConfigRegistry.getByName(configName);
     if (configData == null) {
       debugPrint('TRANSFORMER: Config not found for $configName');
       return contextData;
@@ -36,11 +35,11 @@ class TransformerExecutor extends ActionExecutor {
       return contextData;
     }
 
-    final formEntityMapper = FormEntityMapper(config: jsonConfig);
+    final formEntityMapper =
+        FormEntityMapper(config: TransformerConfigRegistry.configs);
 
-    final fallBackModel = jsonConfig[configName]?['fallbackModel'] as String?;
-    final multiEntityField =
-        jsonConfig[configName]?['multiEntityField'] as String?;
+    final fallBackModel = configData['fallbackModel'] as String?;
+    final multiEntityField = configData['multiEntityField'] as String?;
 
     // Determine which form data to use
     Map<String, dynamic>? formValuesToUse = contextData['formData'];

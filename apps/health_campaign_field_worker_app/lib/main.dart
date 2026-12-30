@@ -27,6 +27,7 @@ import 'telemetry/telemetry_setup.dart';
 import 'utils/background_service.dart';
 import 'utils/device_id_service.dart';
 import 'utils/environment_config.dart';
+import 'utils/transformer_config_store.dart';
 import 'utils/utils.dart';
 import 'widgets/db_error_handler.dart';
 
@@ -52,6 +53,8 @@ void main() async {
     await AppSharedPreferences().appLaunchedFirstTime();
     await LocalSecureStore.instance.deleteAll();
   }
+
+  await TransformerConfigStore.instance.loadSaved();
 
   await envConfig.initialize();
   AppSecurity.instance.setSecurityLevel = _securityLevelForEnv(
